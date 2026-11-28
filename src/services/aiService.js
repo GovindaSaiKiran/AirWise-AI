@@ -9,7 +9,8 @@ export async function getAiStatus() {
   try {
     const res = await requestJson('/api/ai/status');
     return Boolean(res?.available);
-  } catch {
+  } catch (err) {
+    console.warn('Unable to check AI availability:', err?.message || err);
     return false;
   }
 }

@@ -56,8 +56,8 @@ export async function requestJson(url, options = {}) {
         const errJson = await response.json();
         message = errJson.error || errJson.message || message;
         errorDetails = errJson;
-      } catch {
-        // response wasn't JSON
+      } catch (_parseErr) {
+        // Upstream returned a non-JSON error body; keep status-based message
       }
       throw new ApiError(message, response.status, errorDetails);
     }

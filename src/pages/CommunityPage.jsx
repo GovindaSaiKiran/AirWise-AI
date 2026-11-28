@@ -1,71 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import {
-  CircleMarker,
-  MapContainer,
-  TileLayer,
-  Tooltip,
-  useMap,
-  useMapEvents,
-} from 'react-leaflet';
-import L from 'leaflet';
+import { useMemo, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
-import { AlertCircle, Crosshair, MapPin, Plus, RefreshCw, ThumbsUp } from 'lucide-react';
+import { AlertCircle, MapPin, Plus, ThumbsUp } from 'lucide-react';
 import { reportTypes } from '../data/community';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
-import { getAqiMeta } from '../utils/aqiHelpers';
-import { Modal } from '../components/Modal';
 import { ReportTypeIcon } from '../components/IconResolver';
+import { CommunityMap } from '../components/CommunityMap';
+import { CommunityReportModal } from '../components/CommunityReportModal';
 
-function MapController({ zones, selectedZone, cityKey, onMapClick }) {
-  const map = useMap();
-
-  // Fix Leaflet grey tiles inside responsive grid/flex containers
-  useEffect(() => {
-    const container = map.getContainer();
-    const timer = setTimeout(() => map.invalidateSize(), 120);
-    let observer;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => {
-        map.invalidateSize();
-      });
-      observer.observe(container);
-    }
-    return () => {
-      clearTimeout(timer);
-      if (observer) {
-        observer.disconnect();
-      }
-    };
-  }, [map]);
-
-  // Fit bounds when city or zones set changes
-  useEffect(() => {
-    if (zones && zones.length > 0) {
-      const bounds = L.latLngBounds(zones.map((z) => [z.lat, z.lon]));
-      map.fitBounds(bounds, { padding: [44, 44], maxZoom: 13, animate: false });
-    }
-  }, [cityKey, zones, map]);
-
-  // Gently pan to selected zone if it's outside current view or clicked from cards
-  const selectedLat = selectedZone?.lat;
-  const selectedLon = selectedZone?.lon;
-  useEffect(() => {
-    if (typeof selectedLat === 'number' && typeof selectedLon === 'number') {
-      map.panTo([selectedLat, selectedLon], { animate: true, duration: 0.45 });
-    }
-  }, [selectedLat, selectedLon, map]);
-
-  useMapEvents({
-    click(e) {
-      if (onMapClick) {
-        onMapClick(e.latlng);
-      }
-    },
-  });
-
-  return null;
-}
-
+/**
+ * Community Air Watch page displaying hyperlocal monitoring zones and browser-local field notes.
+ */
 export function CommunityPage() {
   const {
     currentLocation,
@@ -80,7 +24,6 @@ export function CommunityPage() {
   const [selectedZoneId, setSelectedZoneId] = useState(null);
   const [selectedTypeFilter, setSelectedTypeFilter] = useState('all');
   const [reportModalOpen, setReportModalOpen] = useState(false);
-  const [fitTrigger, setFitTrigger] = useState(0);
 
   const [form, setForm] = useState({
     typeId: reportTypes[0].id,
@@ -94,18 +37,12 @@ export function CommunityPage() {
 
   const selectedZone =
     communityZones.find((z) => z.id === selectedZoneId) || communityZones[0] || null;
-  const zoneMeta = selectedZone ? getAqiMeta(selectedZone.aqi) : null;
 
   const filteredReports = useMemo(() => {
     return selectedTypeFilter === 'all'
       ? communityReports
       : communityReports.filter((r) => r.typeId === selectedTypeFilter);
   }, [communityReports, selectedTypeFilter]);
-
-  const mapCenter = [
-    selectedZone?.lat ?? currentLocation.latitude,
-    selectedZone?.lon ?? currentLocation.longitude,
-  ];
 
   const openReportModal = (coords = null) => {
     setForm({
@@ -144,7 +81,6 @@ export function CommunityPage() {
 
   return (
     <div className="page-enter">
-      {/* Air Quality Around You */}
       <section className="card" style={{ marginBottom: 22 }} aria-label="Air Quality Around You">
         <div className="section-header" style={{ marginBottom: 14 }}>
           <div>
@@ -169,198 +105,18 @@ export function CommunityPage() {
             <div>{zonesError}</div>
           </div>
         ) : (
-          <div className="community-layout">
-            <div
-              className="map-canvas"
-              role="region"
-              aria-label={`Interactive air quality map for ${currentLocation.city}. Use the zone selector buttons alongside the map for keyboard navigation or submit a local report directly.`}
-            >
-              <MapContainer
-                center={mapCenter}
-                zoom={12}
-                scrollWheelZoom={true}
-                style={{ width: '100%', height: '100%' }}
-              >
-                <TileLayer
-                  url="/api/map-tiles/{z}/{x}/{y}.png"
-                  attribution="&copy; OpenStreetMap &copy; Geoapify"
-                />
-                <MapController
-                  zones={communityZones}
-                  selectedZone={selectedZone}
-                  cityKey={`${currentLocation.latitude}-${currentLocation.longitude}-${fitTrigger}`}
-                  onMapClick={(latlng) => openReportModal(latlng)}
-                />
-
-                {communityZones.map((zone) => {
-                  const meta = getAqiMeta(zone.aqi);
-                  const isSelected = zone.id === selectedZone?.id;
-                  return (
-                    <CircleMarker
-                      key={zone.id}
-                      center={[zone.lat, zone.lon]}
-                      radius={isSelected ? 16 : 11}
-                      pathOptions={{
-                        color: isSelected ? '#134E4A' : '#FFFFFF',
-                        weight: isSelected ? 3 : 2,
-                        fillColor: meta.color,
-                        fillOpacity: isSelected ? 0.92 : 0.78,
-                      }}
-                      eventHandlers={{
-                        click: (e) => {
-                          L.DomEvent.stopPropagation(e);
-                          setSelectedZoneId(zone.id);
-                        },
-                      }}
-                    >
-                      <Tooltip direction="top" offset={[0, -10]}>
-                        <div style={{ fontWeight: 700 }}>{zone.name}</div>
-                        <div style={{ fontSize: 11.5 }}>
-                          {zone.subtitle} · AQI {zone.aqi} ({zone.status})
-                        </div>
-                      </Tooltip>
-                    </CircleMarker>
-                  );
-                })}
-
-                {communityReports.map((rep) => {
-                  if (typeof rep.latitude !== 'number' || typeof rep.longitude !== 'number') {
-                    return null;
-                  }
-                  const typeMeta = reportTypes.find((t) => t.id === rep.typeId) || reportTypes[0];
-                  return (
-                    <CircleMarker
-                      key={rep.id}
-                      center={[rep.latitude, rep.longitude]}
-                      radius={8}
-                      pathOptions={{
-                        color: '#FFFFFF',
-                        weight: 2,
-                        fillColor: typeMeta.color,
-                        fillOpacity: 0.95,
-                      }}
-                      eventHandlers={{
-                        click: (e) => {
-                          L.DomEvent.stopPropagation(e);
-                        },
-                      }}
-                    >
-                      <Tooltip direction="top" offset={[0, -8]}>
-                        <div style={{ fontWeight: 700 }}>{rep.typeLabel}</div>
-                        <div style={{ fontSize: 11.5 }}>{rep.locationDetail}</div>
-                      </Tooltip>
-                    </CircleMarker>
-                  );
-                })}
-              </MapContainer>
-
-              {/* Map Overlay Controls & Legend */}
-              <button
-                type="button"
-                className="map-recenter-btn"
-                onClick={() => setFitTrigger((c) => c + 1)}
-                aria-label="Fit all monitoring zones within map view"
-                title="Fit all monitoring zones"
-              >
-                <Crosshair size={14} aria-hidden="true" />
-                <span>Fit zones</span>
-              </button>
-
-              <div className="map-legend" aria-label="AQI Map Legend">
-                <span className="map-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#15803D' }} />
-                  Good
-                </span>
-                <span className="map-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#D97706' }} />
-                  Moderate
-                </span>
-                <span className="map-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#DC2626' }} />
-                  Unhealthy
-                </span>
-                <span className="map-legend-item">
-                  <span className="legend-dot" style={{ backgroundColor: '#7E22CE' }} />
-                  Severe
-                </span>
-              </div>
-            </div>
-
-            {/* Zone Detail Inspector */}
-            {selectedZone ? (
-              <div className="zone-inspector-card">
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                    <span
-                      className="badge"
-                      style={{
-                        backgroundColor: zoneMeta.bg,
-                        color: zoneMeta.text,
-                        border: `1px solid ${zoneMeta.border}`,
-                      }}
-                    >
-                      AQI {selectedZone.aqi} · {selectedZone.status}
-                    </span>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Monitoring point</span>
-                  </div>
-
-                  <h3 style={{ marginTop: 10, fontSize: 18, fontWeight: 700 }}>{selectedZone.name}</h3>
-                  <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>{selectedZone.subtitle}</p>
-
-                  <div className="expand-drawer" style={{ marginTop: 12, backgroundColor: 'var(--bg-surface)' }}>
-                    <div>
-                      <strong>What’s happening:</strong> {selectedZone.dominantFactor}
-                    </div>
-                    <div>
-                      <strong>What to do:</strong> {selectedZone.guidance}
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                  {communityZones.map((zone) => {
-                    const zMeta = getAqiMeta(zone.aqi);
-                    const isSel = zone.id === selectedZone?.id;
-                    return (
-                      <button
-                        key={zone.id}
-                        type="button"
-                        aria-pressed={isSel}
-                        onClick={() => setSelectedZoneId(zone.id)}
-                        className={`zone-selector-btn ${isSel ? 'selected' : ''}`}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4 }}>
-                          <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{zone.name}</span>
-                          <span className="legend-dot" style={{ backgroundColor: zMeta.color }} aria-hidden="true" />
-                        </div>
-                        <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
-                          AQI {zone.aqi} · {zone.subtitle}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div
-                className="zone-inspector-card"
-                style={{ alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}
-              >
-                {isLoadingZones ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <RefreshCw size={20} className="spin-icon" style={{ margin: '0 auto 8px' }} />
-                    <div>Loading monitoring zones…</div>
-                  </div>
-                ) : (
-                  <div>No monitoring sectors found for this area.</div>
-                )}
-              </div>
-            )}
-          </div>
+          <CommunityMap
+            currentLocation={currentLocation}
+            communityZones={communityZones}
+            communityReports={communityReports}
+            selectedZone={selectedZone}
+            isLoadingZones={isLoadingZones}
+            onSelectZone={setSelectedZoneId}
+            onMapClick={openReportModal}
+          />
         )}
       </section>
 
-      {/* Community Reports Feed */}
       <section className="section-block" aria-labelledby="community-reports-heading">
         <div className="section-header">
           <div>
@@ -489,105 +245,15 @@ export function CommunityPage() {
         )}
       </section>
 
-      <Modal
+      <CommunityReportModal
         isOpen={reportModalOpen}
         onClose={() => setReportModalOpen(false)}
-        title="Submit a community report"
-        subtitle={`Alert residents in ${currentLocation.city} to localized smoke, dust, or traffic hotspots.`}
-      >
-        <form className="form-grid" onSubmit={handleReportSubmit}>
-          <div className="form-row-2">
-            <div className="form-field">
-              <label className="form-label" htmlFor="rep-type">
-                Issue type
-              </label>
-              <select
-                id="rep-type"
-                className="form-select"
-                value={form.typeId}
-                onChange={(e) => setForm({ ...form, typeId: e.target.value })}
-              >
-                {reportTypes.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="form-field">
-              <label className="form-label" htmlFor="rep-zone">
-                Area
-              </label>
-              <input
-                id="rep-zone"
-                type="text"
-                className="form-input"
-                placeholder={currentLocation.city}
-                value={form.zoneName}
-                onChange={(e) => setForm({ ...form, zoneName: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="form-field">
-            <label className="form-label" htmlFor="rep-location">
-              Street or landmark *
-            </label>
-            <input
-              id="rep-location"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Near Community Park South Gate"
-              value={form.locationDetail}
-              aria-required="true"
-              aria-invalid={Boolean(formError)}
-              aria-describedby={formError ? 'rep-form-error' : undefined}
-              onChange={(e) => setForm({ ...form, locationDetail: e.target.value })}
-            />
-          </div>
-
-          <div className="form-field">
-            <label className="form-label" htmlFor="rep-note">
-              What are you noticing? *
-            </label>
-            <textarea
-              id="rep-note"
-              rows={3}
-              className="form-textarea"
-              placeholder="e.g. Heavy dry leaf burning smoke drifting across the lane."
-              value={form.note}
-              aria-required="true"
-              aria-invalid={Boolean(formError)}
-              aria-describedby={formError ? 'rep-form-error' : undefined}
-              onChange={(e) => setForm({ ...form, note: e.target.value })}
-            />
-          </div>
-
-          {formError && (
-            <div
-              id="rep-form-error"
-              role="alert"
-              style={{ fontSize: 12.5, color: 'var(--status-unhealthy)', fontWeight: 600 }}
-            >
-              {formError}
-            </div>
-          )}
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setReportModalOpen(false)}
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn btn-primary">
-              Post report
-            </button>
-          </div>
-        </form>
-      </Modal>
+        city={currentLocation.city}
+        form={form}
+        formError={formError}
+        onFormChange={setForm}
+        onSubmit={handleReportSubmit}
+      />
     </div>
   );
 }

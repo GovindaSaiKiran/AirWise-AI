@@ -100,8 +100,8 @@ export function createConditionsRouter({ cachedDedupe, getKeys }) {
               }
               providerUsed = 'OpenWeather + Open-Meteo Forecast';
             }
-          } catch {
-            // Upstream secondary weather feed unavailable; rely on primary Open-Meteo telemetry
+          } catch (err) {
+            console.warn('Secondary weather enrichment unavailable:', sanitizeErrorMessage(err));
           }
         }
 
@@ -233,7 +233,7 @@ export function createConditionsRouter({ cachedDedupe, getKeys }) {
               const j = await r.json();
               const p = j?.features?.[0]?.properties;
               return p?.suburb || p?.district || p?.street || p?.city || null;
-            } catch {
+            } catch (_err) {
               return null;
             }
           })

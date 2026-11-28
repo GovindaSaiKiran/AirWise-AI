@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import {
-  Bell,
   CalendarClock,
   ChevronDown,
   Home,
@@ -9,17 +8,20 @@ import {
   Lightbulb,
   MapPin,
   Menu,
-  Shield,
   Sparkles,
   Users,
   UserCheck,
-  Wind,
-  X,
 } from 'lucide-react';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
 import { AiAssistantPanel } from '../components/AiAssistantPanel';
+import { AppSidebar } from '../components/AppSidebar';
 import { LocationModal } from '../components/LocationModal';
-import { getBrowserCoordinates, reverseGeocodeCoordinates, searchLocations } from '../services/locationService';
+import { TopbarMenus } from '../components/TopbarMenus';
+import {
+  getBrowserCoordinates,
+  reverseGeocodeCoordinates,
+  searchLocations,
+} from '../services/locationService';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Home', mobileLabel: 'Home', icon: Home, end: true },
@@ -57,6 +59,9 @@ const ROUTE_HEADERS = {
   },
 };
 
+/**
+ * Main three-column responsive application shell with sidebar, live topbar, and AI drawer.
+ */
 export function DashboardLayout() {
   const {
     currentLocation,
@@ -66,7 +71,6 @@ export function DashboardLayout() {
     selectLocation,
   } = useAirWiseStore();
   const location = useLocation();
-  const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
@@ -114,14 +118,12 @@ export function DashboardLayout() {
     const query = rawQuery.trim();
     if (!query) return;
 
-    // 1. Immediately abort previous in-flight search request to prevent race conditions
     if (searchAbortRef.current) {
       searchAbortRef.current.abort();
     }
     const abortController = new AbortController();
     searchAbortRef.current = abortController;
 
-    // 2. Clear previous results immediately so stale data is never shown
     const currentSearchId = ++latestSearchIdRef.current;
     setCityResults([]);
     setSearchError('');
@@ -129,8 +131,6 @@ export function DashboardLayout() {
 
     try {
       const results = await searchLocations(query, abortController.signal);
-
-      // Only apply if this request is still the latest one
       if (currentSearchId === latestSearchIdRef.current) {
         setCityResults(results);
         if (results.length === 0) {
@@ -181,8 +181,8 @@ export function DashboardLayout() {
           locationName = rev.city;
           regionName = rev.region || regionName;
         }
-      } catch {
-        // Fall back to coordinate representation if reverse geocoding is unavailable
+      } catch (revErr) {
+        console.warn('Reverse geocode fallback to raw coordinates:', revErr?.message || revErr);
       }
 
       selectLocation({
@@ -225,71 +225,13 @@ export function DashboardLayout() {
         />
       )}
 
-      {/* Left Navigation Sidebar */}
-      <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`} aria-label="Sidebar">
-        <div>
-          <div className="brand-block" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-              <div className="brand-mark" aria-hidden="true">
-                <Wind size={19} />
-              </div>
-              <div>
-                <div className="brand-name">AIRWISE</div>
-                <div className="brand-tag">Pollution Copilot</div>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="assistant-close-btn"
-              onClick={() => setSidebarOpen(false)}
-              aria-label="Close navigation menu"
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          </div>
+      <AppSidebar
+        navItems={NAV_ITEMS}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        familyCount={familyMembers.length}
+      />
 
-          <nav className="nav-list" aria-label="Primary navigation">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{item.label}</span>
-                </NavLink>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="sidebar-footer">
-          <div className="sidebar-guidance-pill">
-            <Sparkles size={15} color="#0F766E" aria-hidden="true" />
-            <span>AI-powered pollution guidance</span>
-          </div>
-
-          <div className="sidebar-profile-card">
-            <div className="avatar-circle" aria-hidden="true">
-              H
-            </div>
-            <div className="profile-meta">
-              <div className="profile-meta-name">My Household</div>
-              <div className="profile-meta-sub">
-                {familyMembers.length > 0
-                  ? `${familyMembers.length} member${familyMembers.length > 1 ? 's' : ''}`
-                  : 'No profiles yet'}
-              </div>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
       <main id="main-content" className="main-column" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left">
@@ -332,148 +274,35 @@ export function DashboardLayout() {
               <span>Ask AI</span>
             </button>
 
-            <div className="dropdown-anchor">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => {
-                  setNotifOpen((o) => !o);
-                  setProfileOpen(false);
-                }}
-                aria-label={`Notifications (${unreadCount} unread)`}
-                aria-expanded={notifOpen}
-              >
-                <Bell size={17} aria-hidden="true" />
-                {unreadCount > 0 && <span className="notif-dot" aria-hidden="true" />}
-              </button>
-
-              {notifOpen && (
-                <div className="dropdown-panel" role="region" aria-label="Alerts and updates">
-                  <div className="dropdown-header">
-                    <span>Alerts & Updates ({unreadCount} new)</span>
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        className="text-link-btn"
-                        onClick={markAllNotificationsRead}
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="dropdown-list">
-                    {notifications.length === 0 ? (
-                      <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-                        No new notifications.
-                      </div>
-                    ) : (
-                      notifications.map((n) => (
-                        <div key={n.id} className={`notif-item ${n.unread ? 'unread' : ''}`}>
-                          <div className="notif-title">{n.title}</div>
-                          <div className="notif-body">{n.message}</div>
-                          <div className="notif-time">{n.time}</div>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="dropdown-anchor">
-              <button
-                type="button"
-                className="profile-btn"
-                onClick={() => {
-                  setProfileOpen((o) => !o);
-                  setNotifOpen(false);
-                }}
-                aria-label="Household profile menu"
-                aria-expanded={profileOpen}
-              >
-                <span className="avatar-circle" style={{ width: 30, height: 30, fontSize: 12 }} aria-hidden="true">
-                  H
-                </span>
-                <ChevronDown size={14} color="#56635D" aria-hidden="true" />
-              </button>
-
-              {profileOpen && (
-                <div className="dropdown-panel profile-menu" role="menu" aria-label="Household menu">
-                  <div className="dropdown-header" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-                    <span>My Household</span>
-                    <span style={{ fontSize: 11.5, fontWeight: 500, color: 'var(--text-muted)' }}>
-                      {currentLocation.city} {currentLocation.region ? `· ${currentLocation.region}` : ''}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-link"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      navigate('/family');
-                    }}
-                  >
-                    <Users size={15} aria-hidden="true" />
-                    <span>Manage family ({familyMembers.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="menu-link"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      navigate('/impact');
-                    }}
-                  >
-                    <Leaf size={15} aria-hidden="true" />
-                    <span>View household impact</span>
-                  </button>
-                  <div
-                    style={{
-                      padding: '9px 14px',
-                      borderTop: '1px solid var(--border-subtle)',
-                      fontSize: 11.5,
-                      color: 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <Shield size={13} aria-hidden="true" />
-                    <span>Live Environmental Service</span>
-                  </div>
-                </div>
-              )}
-            </div>
+            <TopbarMenus
+              notifications={notifications}
+              unreadCount={unreadCount}
+              notifOpen={notifOpen}
+              profileOpen={profileOpen}
+              onToggleNotif={() => {
+                setNotifOpen((o) => !o);
+                setProfileOpen(false);
+              }}
+              onToggleProfile={() => {
+                setProfileOpen((o) => !o);
+                setNotifOpen(false);
+              }}
+              onCloseAll={() => {
+                setProfileOpen(false);
+                setNotifOpen(false);
+              }}
+              onMarkAllRead={markAllNotificationsRead}
+              currentLocation={currentLocation}
+              familyCount={familyMembers.length}
+            />
           </div>
         </header>
 
         <Outlet />
       </main>
 
-      {/* Right AI Assistant Panel */}
       <AiAssistantPanel isOpen={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
 
-      {/* Mobile Bottom Nav */}
-      <nav className="mobile-bottom-nav" aria-label="Mobile quick navigation">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `mobile-bottom-link ${isActive ? 'active' : ''}`}
-            >
-              <Icon size={17} aria-hidden="true" />
-              <span>{item.mobileLabel}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
-
-      {/* Location Switcher Modal */}
       <LocationModal
         isOpen={cityModalOpen}
         onClose={() => setCityModalOpen(false)}

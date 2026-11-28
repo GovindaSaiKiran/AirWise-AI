@@ -38,7 +38,7 @@ export function createCorsMiddleware(allowedOrigins) {
         ) {
           return callback(null, { origin: true });
         }
-      } catch {
+      } catch (_err) {
         // Malformed Origin header falls through to 403 rejection
       }
     }

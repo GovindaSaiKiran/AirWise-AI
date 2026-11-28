@@ -10,7 +10,7 @@ function isSafeHttpUrl(rawUrl) {
   try {
     const parsed = new URL(rawUrl);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
+  } catch (_err) {
     return false;
   }
 }

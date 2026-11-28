@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AirWiseContext } from './airWiseContext';
-import { getConditions } from '../services/airQualityService';
+import { usePersistedState } from './usePersistedState';
+import { getAirQuality, getConditions } from '../services/airQualityService';
+import { getWeather } from '../services/weatherService';
 import { getCommunityZones } from '../services/communityService';
 import { generateFamilyPlan, getAiStatus, sendMessage as sendAiMessage } from '../services/aiService';
+import { buildAirWiseContext } from '../utils/aiContextBuilder';
 import { initialIndoorHacks } from '../data/recommendations';
 import { initialImpactActions } from '../data/impact';
 import { getAvatarPalette } from '../data/family';
@@ -15,46 +18,29 @@ const DEFAULT_COORDS = {
   longitude: 78.4867,
 };
 
-function loadStored(key, fallback) {
-  try {
-    const item = localStorage.getItem(key);
-    if (!item) return fallback;
-    const parsed = JSON.parse(item);
-    if (Array.isArray(fallback)) {
-      return Array.isArray(parsed) ? parsed : fallback;
-    }
-    if (fallback && typeof fallback === 'object') {
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return fallback;
-      }
-      if (
-        'latitude' in fallback &&
-        (typeof parsed.latitude !== 'number' ||
-          typeof parsed.longitude !== 'number' ||
-          !Number.isFinite(parsed.latitude) ||
-          !Number.isFinite(parsed.longitude))
-      ) {
-        return fallback;
-      }
-      return parsed;
-    }
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function saveStored(key, value) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
+/**
+ * Root state provider managing environmental telemetry, household state, and AI copilot context.
+ */
 export function AirWiseProvider({ children }) {
-  const [currentLocation, setCurrentLocation] = useState(() =>
-    loadStored('airwise_current_location', DEFAULT_COORDS)
+  const [currentLocation, setCurrentLocation] = usePersistedState(
+    'airwise_current_location',
+    DEFAULT_COORDS
+  );
+  const [communityReports, setCommunityReports] = usePersistedState(
+    'airwise_community_reports',
+    []
+  );
+  const [familyMembers, setFamilyMembers] = usePersistedState(
+    'airwise_family_members',
+    []
+  );
+  const [appliedHackIds, setAppliedHackIds] = usePersistedState(
+    'airwise_applied_hacks',
+    []
+  );
+  const [adoptedImpactIds, setAdoptedImpactIds] = usePersistedState(
+    'airwise_adopted_impact',
+    []
   );
 
   const [airQuality, setAirQuality] = useState(null);
@@ -65,51 +51,17 @@ export function AirWiseProvider({ children }) {
   const [communityZones, setCommunityZones] = useState([]);
   const [isLoadingZones, setIsLoadingZones] = useState(false);
   const [zonesError, setZonesError] = useState(null);
-  const [communityReports, setCommunityReports] = useState(() =>
-    loadStored('airwise_community_reports', [])
-  );
 
-  const [familyMembers, setFamilyMembers] = useState(() =>
-    loadStored('airwise_family_members', [])
-  );
   const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
   const [planError, setPlanError] = useState(null);
-
-  const [appliedHackIds, setAppliedHackIds] = useState(() =>
-    loadStored('airwise_applied_hacks', [])
-  );
-  const [adoptedImpactIds, setAdoptedImpactIds] = useState(() =>
-    loadStored('airwise_adopted_impact', [])
-  );
 
   const [assistantMessages, setAssistantMessages] = useState([]);
   const [isAssistantThinking, setIsAssistantThinking] = useState(false);
   const [isAiAvailable, setIsAiAvailable] = useState(null);
-
   const [notifications, setNotifications] = useState([]);
 
   const envAbortRef = useRef(null);
   const generatingPlanRef = useRef(false);
-
-  useEffect(() => {
-    saveStored('airwise_current_location', currentLocation);
-  }, [currentLocation]);
-
-  useEffect(() => {
-    saveStored('airwise_family_members', familyMembers);
-  }, [familyMembers]);
-
-  useEffect(() => {
-    saveStored('airwise_applied_hacks', appliedHackIds);
-  }, [appliedHackIds]);
-
-  useEffect(() => {
-    saveStored('airwise_adopted_impact', adoptedImpactIds);
-  }, [adoptedImpactIds]);
-
-  useEffect(() => {
-    saveStored('airwise_community_reports', communityReports);
-  }, [communityReports]);
 
   useEffect(() => {
     let active = true;
@@ -121,56 +73,10 @@ export function AirWiseProvider({ children }) {
     };
   }, []);
 
-  const buildAiContext = useCallback(() => {
-    const ctx = {
-      location: {
-        name: currentLocation.city,
-        region: currentLocation.region || undefined,
-        latitude: currentLocation.latitude,
-        longitude: currentLocation.longitude,
-      },
-      currentTime: new Date().toLocaleString(undefined, {
-        weekday: 'short',
-        hour: '2-digit',
-        minute: '2-digit',
-      }),
-    };
-
-    if (airQuality) {
-      ctx.airQuality = {
-        aqi: airQuality.aqi,
-        aqiScale: airQuality.aqiScale,
-        category: airQuality.category,
-        mainPollutant: airQuality.mainPollutant,
-        pm25: airQuality.pm25,
-        pm10: airQuality.pm10,
-        bestWindow: airQuality.bestWindow?.timeRange || undefined,
-        timestamp: airQuality.timestamp,
-      };
-    }
-
-    if (weather) {
-      ctx.weather = {
-        temperature: weather.temperature,
-        humidity: weather.humidity,
-        windSpeed: weather.windSpeed,
-        timestamp: weather.timestamp,
-      };
-    }
-
-    if (familyMembers.length > 0) {
-      ctx.family = familyMembers.map((m) => ({
-        name: m.name,
-        age: m.age,
-        occupation: m.occupation,
-        commute: m.commute,
-        outdoorActivity: m.outdoorActivity || undefined,
-        preferences: m.preferences || undefined,
-      }));
-    }
-
-    return ctx;
-  }, [currentLocation, airQuality, weather, familyMembers]);
+  const buildAiContext = useCallback(
+    () => buildAirWiseContext({ currentLocation, airQuality, weather, familyMembers }),
+    [currentLocation, airQuality, weather, familyMembers]
+  );
 
   const fetchLiveEnvironment = useCallback(async (loc) => {
     if (envAbortRef.current) {
@@ -240,9 +146,10 @@ export function AirWiseProvider({ children }) {
     };
   }, [currentLocation, fetchLiveEnvironment]);
 
-  const refreshConditions = useCallback(() => {
-    return fetchLiveEnvironment(currentLocation);
-  }, [fetchLiveEnvironment, currentLocation]);
+  const refreshConditions = useCallback(
+    () => fetchLiveEnvironment(currentLocation),
+    [fetchLiveEnvironment, currentLocation]
+  );
 
   const refreshAiFamilyPlan = useCallback(async () => {
     if (!airQuality || familyMembers.length === 0 || generatingPlanRef.current) return;
@@ -272,18 +179,19 @@ export function AirWiseProvider({ children }) {
           })
         );
       }
-    } catch {
+    } catch (err) {
+      console.warn('Unable to update personalized family plan:', err?.message || err);
       setPlanError('Unable to update personalized recommendations right now.');
       setFamilyMembers((prev) =>
         prev.map((member) =>
           member.planStatus === 'pending' || member.recommendation?.startsWith('Preparing')
             ? {
-                ...member,
-                planStatus: 'error',
-                recommendation: 'Personalized guidance temporarily unavailable. Click Refresh AI plan to retry.',
-                why: 'Live recommendation update could not be completed.',
-                impactNote: 'Retry once AirWise AI reconnects.',
-              }
+              ...member,
+              planStatus: 'error',
+              recommendation: 'Personalized guidance temporarily unavailable. Click Refresh AI plan to retry.',
+              why: 'Live recommendation update could not be completed.',
+              impactNote: 'Retry once AirWise AI reconnects.',
+            }
             : member
         )
       );
@@ -291,7 +199,7 @@ export function AirWiseProvider({ children }) {
       generatingPlanRef.current = false;
       setIsGeneratingPlan(false);
     }
-  }, [airQuality, familyMembers, buildAiContext]);
+  }, [airQuality, familyMembers, buildAiContext, setFamilyMembers]);
 
   useEffect(() => {
     if (!airQuality || familyMembers.length === 0) return undefined;
@@ -330,13 +238,13 @@ export function AirWiseProvider({ children }) {
       },
       ...prev,
     ]);
-  }, []);
+  }, [setCurrentLocation]);
 
   const toggleFamilyAdopted = useCallback((memberId) => {
     setFamilyMembers((prev) =>
       prev.map((m) => (m.id === memberId ? { ...m, adopted: !m.adopted } : m))
     );
-  }, []);
+  }, [setFamilyMembers]);
 
   const saveFamilyMember = useCallback(async (memberInput) => {
     setFamilyMembers((prev) => {
@@ -344,11 +252,11 @@ export function AirWiseProvider({ children }) {
         return prev.map((m) =>
           m.id === memberInput.id
             ? {
-                ...m,
-                ...memberInput,
-                planStatus: 'pending',
-                recommendation: 'Preparing updated guidance…',
-              }
+              ...m,
+              ...memberInput,
+              planStatus: 'pending',
+              recommendation: 'Preparing updated guidance…',
+            }
             : m
         );
       }
@@ -372,23 +280,23 @@ export function AirWiseProvider({ children }) {
       };
       return [...prev, newMember];
     });
-  }, []);
+  }, [setFamilyMembers]);
 
   const removeFamilyMember = useCallback((memberId) => {
     setFamilyMembers((prev) => prev.filter((m) => m.id !== memberId));
-  }, []);
+  }, [setFamilyMembers]);
 
   const toggleHackApplied = useCallback((hackId) => {
     setAppliedHackIds((prev) =>
       prev.includes(hackId) ? prev.filter((id) => id !== hackId) : [...prev, hackId]
     );
-  }, []);
+  }, [setAppliedHackIds]);
 
   const toggleImpactAdopted = useCallback((impactId) => {
     setAdoptedImpactIds((prev) =>
       prev.includes(impactId) ? prev.filter((id) => id !== impactId) : [...prev, impactId]
     );
-  }, []);
+  }, [setAdoptedImpactIds]);
 
   const addCommunityReport = useCallback(
     (reportInput) => {
@@ -421,7 +329,7 @@ export function AirWiseProvider({ children }) {
         ...prev,
       ]);
     },
-    [currentLocation.city, currentLocation.latitude, currentLocation.longitude]
+    [currentLocation.city, currentLocation.latitude, currentLocation.longitude, setCommunityReports]
   );
 
   const toggleConfirmReport = useCallback((reportId) => {
@@ -436,7 +344,7 @@ export function AirWiseProvider({ children }) {
         };
       })
     );
-  }, []);
+  }, [setCommunityReports]);
 
   const markAllNotificationsRead = useCallback(() => {
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
@@ -486,7 +394,8 @@ export function AirWiseProvider({ children }) {
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ]);
-      } catch {
+      } catch (err) {
+        console.warn('AirWise AI chat request failed:', err?.message || err);
         setIsAiAvailable(false);
         setAssistantMessages((prev) => [
           ...prev,
