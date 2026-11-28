@@ -1,36 +1,21 @@
 import { useEffect, useState } from 'react';
 
-/**
- * Loads a JSON-serialized value from localStorage with structural validation.
- * @template T
- * @param {string} key
- * @param {T} fallback
- * @returns {T}
- */
+function isValidStoredShape(parsed, fallback) {
+  if (Array.isArray(fallback)) return Array.isArray(parsed);
+  if (!fallback || typeof fallback !== 'object') return true;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+  if ('latitude' in fallback) {
+    return Number.isFinite(parsed.latitude) && Number.isFinite(parsed.longitude);
+  }
+  return true;
+}
+
 function loadStoredValue(key, fallback) {
   try {
     const item = localStorage.getItem(key);
     if (!item) return fallback;
     const parsed = JSON.parse(item);
-    if (Array.isArray(fallback)) {
-      return Array.isArray(parsed) ? parsed : fallback;
-    }
-    if (fallback && typeof fallback === 'object') {
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return fallback;
-      }
-      if (
-        'latitude' in fallback &&
-        (typeof parsed.latitude !== 'number' ||
-          typeof parsed.longitude !== 'number' ||
-          !Number.isFinite(parsed.latitude) ||
-          !Number.isFinite(parsed.longitude))
-      ) {
-        return fallback;
-      }
-      return parsed;
-    }
-    return parsed ?? fallback;
+    return isValidStoredShape(parsed, fallback) ? (parsed ?? fallback) : fallback;
   } catch (err) {
     console.warn('Unable to restore saved state:', key, err?.message || err);
     return fallback;
@@ -40,8 +25,8 @@ function loadStoredValue(key, fallback) {
 /**
  * React state hook synchronized to localStorage with safe JSON persistence.
  * @template T
- * @param {string} key - Storage key
- * @param {T} fallback - Default value when storage is empty or malformed
+ * @param {string} key
+ * @param {T} fallback
  * @returns {[T, import('react').Dispatch<import('react').SetStateAction<T>>]}
  */
 export function usePersistedState(key, fallback) {

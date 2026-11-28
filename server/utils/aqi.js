@@ -3,18 +3,10 @@
  */
 
 export function parseCoordinates(rawLat, rawLon) {
-  if (rawLat === undefined || rawLon === undefined || rawLat === '' || rawLon === '') {
-    return null;
-  }
+  if ([rawLat, rawLon].some((v) => v == null || v === '')) return null;
   const lat = Number(rawLat);
   const lon = Number(rawLon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return null;
-  }
-  if (lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-    return null;
-  }
-  return { lat, lon };
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
 export function pm25ToUsAqi(pm25) {
@@ -114,14 +106,49 @@ export function computeBestWindow(hourlyTimes, hourlyAqi) {
   };
 }
 
-function describeSlotGuidance(slot, avg, bestRange, windSpeed) {
-  const calmWind = typeof windSpeed === 'number' && windSpeed <= 8;
-  const windContext = calmWind
+function formatWindContext(windSpeed) {
+  if (typeof windSpeed !== 'number') return 'Dispersion reflects local forecast mixing.';
+  return windSpeed <= 8
     ? `Light surface wind (${windSpeed} km/h) slows horizontal dispersion.`
-    : typeof windSpeed === 'number'
-      ? `Steady breeze (${windSpeed} km/h) aids surface air movement.`
-      : 'Dispersion reflects local forecast mixing.';
+    : `Steady breeze (${windSpeed} km/h) aids surface air movement.`;
+}
 
+function buildMiddayAction(isMidday) {
+  return isMidday
+    ? 'Great window for outdoor exercise, walking, and opening windows for fresh air.'
+    : 'Proceed with regular outdoor walks, cycling, or airing rooms comfortably.';
+}
+
+function describeModerateSlot(slot, avg, windContext, bestRange) {
+  const isMidday = slot.id === 'slot-midday-window';
+  if (avg <= 100) {
+    return {
+      level: isMidday ? 'better' : 'moderate',
+      badgeLabel: isMidday ? 'Good window' : 'Moderate',
+      headline: isMidday
+        ? 'Favorable daytime window for outdoor plans.'
+        : 'General outdoor plans are okay; sensitive groups should pace exertion.',
+      whatIsHappening: `Particulate levels are moderate (~${avg} US AQI). ${windContext}`,
+      whatToDo: slot.moderateAction,
+      why: 'Moderate pollution primarily affects asthma-prone individuals or prolonged heavy roadside exertion.',
+      impact: 'Balances normal routines with lower roadside dust inhalation.',
+    };
+  }
+  return {
+    level: isMidday ? 'better' : 'moderate',
+    badgeLabel: isMidday ? 'Better window' : 'Sensitive Groups',
+    headline: isMidday
+      ? `Relative daytime dip (~${avg} AQI) — best window for brief errands.`
+      : 'Shorten heavy outdoor exercise and roadside travel.',
+    whatIsHappening: `Elevated fine particulates (~${avg} US AQI) during this period. ${windContext}`,
+    whatToDo: slot.elevatedAction(bestRange),
+    why: 'Seniors, children, and cyclists inhale higher particle loads near congested streets.',
+    impact: 'Reduces peak particulate exposure without halting essential schedules.',
+  };
+}
+
+function describeSlotGuidance(slot, avg, bestRange, windSpeed) {
+  const windContext = formatWindContext(windSpeed);
   if (avg === null) {
     return {
       level: 'moderate',
@@ -133,51 +160,18 @@ function describeSlotGuidance(slot, avg, bestRange, windSpeed) {
       impact: 'Helps keep household exposure predictable while telemetry updates.',
     };
   }
-
   if (avg <= 50) {
     return {
       level: 'better',
       badgeLabel: 'Clean air',
       headline: 'Normal outdoor routines and ventilation are comfortable.',
       whatIsHappening: `Forecast particulates stay low (~${avg} US AQI). ${windContext}`,
-      whatToDo:
-        slot.id === 'slot-midday-window'
-          ? 'Great window for outdoor exercise, walking, and opening windows for fresh air.'
-          : 'Proceed with regular outdoor walks, cycling, or airing rooms comfortably.',
+      whatToDo: buildMiddayAction(slot.id === 'slot-midday-window'),
       why: 'Low fine-particulate levels minimize respiratory strain even during active breathing.',
       impact: 'Supports healthy outdoor activity and natural indoor air exchange.',
     };
   }
-
-  if (avg <= 100) {
-    return {
-      level: slot.id === 'slot-midday-window' ? 'better' : 'moderate',
-      badgeLabel: slot.id === 'slot-midday-window' ? 'Good window' : 'Moderate',
-      headline:
-        slot.id === 'slot-midday-window'
-          ? 'Favorable daytime window for outdoor plans.'
-          : 'General outdoor plans are okay; sensitive groups should pace exertion.',
-      whatIsHappening: `Particulate levels are moderate (~${avg} US AQI). ${windContext}`,
-      whatToDo: slot.moderateAction,
-      why: 'Moderate pollution primarily affects asthma-prone individuals or prolonged heavy roadside exertion.',
-      impact: 'Balances normal routines with lower roadside dust inhalation.',
-    };
-  }
-
-  if (avg <= 150) {
-    return {
-      level: slot.id === 'slot-midday-window' ? 'better' : 'moderate',
-      badgeLabel: slot.id === 'slot-midday-window' ? 'Better window' : 'Sensitive Groups',
-      headline:
-        slot.id === 'slot-midday-window'
-          ? `Relative daytime dip (~${avg} AQI) — best window for brief errands.`
-          : 'Shorten heavy outdoor exercise and roadside travel.',
-      whatIsHappening: `Elevated fine particulates (~${avg} US AQI) during this period. ${windContext}`,
-      whatToDo: slot.elevatedAction(bestRange),
-      why: 'Seniors, children, and cyclists inhale higher particle loads near congested streets.',
-      impact: 'Reduces peak particulate exposure without halting essential schedules.',
-    };
-  }
+  if (avg <= 150) return describeModerateSlot(slot, avg, windContext, bestRange);
 
   const isEveningRise = slot.id === 'slot-evening-rise';
   return {

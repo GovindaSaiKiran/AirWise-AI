@@ -31,9 +31,16 @@ export default [
       'object-shorthand': 'error',
       'no-useless-return': 'error',
       'no-else-return': 'error',
+      'max-depth': ['error', 3],
       'react-hooks/exhaustive-deps': 'error',
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'prefer-const': 'error',
+    },
+  },
+  {
+    files: ['src/services/**/*.js', 'src/hooks/**/*.{js,jsx}', 'src/utils/**/*.js'],
+    rules: {
+      complexity: ['error', 12],
     },
   },
   {
@@ -52,6 +59,8 @@ export default [
       'object-shorthand': 'error',
       'no-useless-return': 'error',
       'no-else-return': 'error',
+      complexity: ['error', 12],
+      'max-depth': ['error', 3],
       eqeqeq: ['error', 'always', { null: 'ignore' }],
       'prefer-const': 'error',
     },

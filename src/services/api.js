@@ -11,64 +11,65 @@ export class ApiError extends Error {
   }
 }
 
+function createTimeoutController(timeoutMs, externalSignal) {
+  if (timeoutMs <= 0) {
+    return { controller: null, timeoutId: null, signal: externalSignal };
+  }
+  const controller = new AbortController();
+  if (externalSignal?.aborted) {
+    controller.abort(externalSignal.reason);
+  } else if (externalSignal) {
+    externalSignal.addEventListener('abort', () => controller.abort(externalSignal.reason), {
+      once: true,
+    });
+  }
+  const timeoutId = setTimeout(() => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+  }, timeoutMs);
+  return { controller, timeoutId, signal: controller.signal };
+}
+
+async function parseErrorResponse(response) {
+  let errorDetails = null;
+  let message = `API request failed with status ${response.status}`;
+  try {
+    const errJson = await response.json();
+    message = errJson.error || errJson.message || message;
+    errorDetails = errJson;
+  } catch (_parseErr) {
+    // Upstream returned a non-JSON error body; keep status-based message
+  }
+  return new ApiError(message, response.status, errorDetails);
+}
+
+function normalizeRequestError(err, controller, externalSignal) {
+  if (err instanceof ApiError) return err;
+  const timedOut = err?.name === 'TimeoutError' || Boolean(controller?.signal.aborted && !externalSignal?.aborted);
+  return timedOut
+    ? new ApiError('Request timed out. Please check your connection and try again.', 408)
+    : err;
+}
+
+/**
+ * Executes a JSON HTTP request with timeout cancellation and normalized ApiError throwing.
+ * @param {string} url
+ * @param {RequestInit & { timeoutMs?: number }} [options]
+ * @returns {Promise<any>}
+ */
 export async function requestJson(url, options = {}) {
   const { timeoutMs = 20000, signal: externalSignal, headers, ...restOptions } = options;
-
-  const defaultHeaders = {
-    'Content-Type': 'application/json',
-  };
-
-  let controller = null;
-  let timeoutId = null;
-  let effectiveSignal = externalSignal;
-
-  if (timeoutMs > 0) {
-    controller = new AbortController();
-    if (externalSignal) {
-      if (externalSignal.aborted) {
-        controller.abort(externalSignal.reason);
-      } else {
-        externalSignal.addEventListener('abort', () => controller.abort(externalSignal.reason), {
-          once: true,
-        });
-      }
-    }
-    timeoutId = setTimeout(() => {
-      controller.abort(new DOMException('Request timed out', 'TimeoutError'));
-    }, timeoutMs);
-    effectiveSignal = externalSignal && !timeoutId ? externalSignal : controller.signal;
-  }
+  const { controller, timeoutId, signal } = createTimeoutController(timeoutMs, externalSignal);
 
   try {
     const response = await fetch(url, {
       ...restOptions,
-      signal: externalSignal && timeoutMs <= 0 ? externalSignal : effectiveSignal,
-      headers: {
-        ...defaultHeaders,
-        ...(headers || {}),
-      },
+      signal,
+      headers: { 'Content-Type': 'application/json', ...headers },
     });
-
-    if (!response.ok) {
-      let errorDetails = null;
-      let message = `API request failed with status ${response.status}`;
-      try {
-        const errJson = await response.json();
-        message = errJson.error || errJson.message || message;
-        errorDetails = errJson;
-      } catch (_parseErr) {
-        // Upstream returned a non-JSON error body; keep status-based message
-      }
-      throw new ApiError(message, response.status, errorDetails);
-    }
-
+    if (!response.ok) throw await parseErrorResponse(response);
     return response.json();
   } catch (err) {
-    if (err instanceof ApiError) throw err;
-    if (err?.name === 'TimeoutError' || (controller?.signal.aborted && !externalSignal?.aborted)) {
-      throw new ApiError('Request timed out. Please check your connection and try again.', 408);
-    }
-    throw err;
+    throw normalizeRequestError(err, controller, externalSignal);
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
   }

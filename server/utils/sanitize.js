@@ -37,31 +37,37 @@ export function sanitizeAiReply(text) {
   return clean.trim();
 }
 
+function delayRetry() {
+  return new Promise((r) => setTimeout(r, process.env.NODE_ENV === 'test' ? 0 : 250));
+}
+
+function isRetryableGet(options) {
+  return !options.method || String(options.method).toUpperCase() === 'GET';
+}
+
+function attemptFetch(url, options, timeoutMs) {
+  return fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(timeoutMs) });
+}
+
 /**
  * Executes fetch with an automatic AbortSignal timeout and optional retries for safe idempotent GET calls.
  */
 export async function fetchWithTimeout(url, options = {}, timeoutMs = 10000, retries = 0) {
-  const isGet = !options.method || String(options.method).toUpperCase() === 'GET';
-  const maxAttempts = isGet ? 1 + Math.max(0, retries) : 1;
+  const maxAttempts = isRetryableGet(options) ? 1 + Math.max(0, retries) : 1;
 
-  let lastError;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    const canRetry = attempt + 1 < maxAttempts && !options.signal?.aborted;
     try {
-      const signal = options.signal || AbortSignal.timeout(timeoutMs);
-      const response = await fetch(url, { ...options, signal });
-      if (response.status >= 500 && attempt + 1 < maxAttempts) {
-        await new Promise((r) => setTimeout(r, process.env.NODE_ENV === 'test' ? 0 : 250));
+      const response = await attemptFetch(url, options, timeoutMs);
+      if (response.status >= 500 && canRetry) {
+        await delayRetry();
         continue;
       }
       return response;
     } catch (err) {
-      lastError = err;
-      if (attempt + 1 < maxAttempts && !options.signal?.aborted) {
-        await new Promise((r) => setTimeout(r, process.env.NODE_ENV === 'test' ? 0 : 250));
-        continue;
-      }
-      throw err;
+      if (!canRetry) throw err;
+      await delayRetry();
     }
   }
-  throw lastError;
+  throw new Error('Request failed after retries');
 }
