@@ -3,6 +3,7 @@ import { Sparkles, Wind, X } from 'lucide-react';
 
 /**
  * Primary navigation sidebar and responsive mobile bottom tab bar.
+ * @param {{ navItems: object[], isOpen: boolean, onClose: () => void, familyCount: number }} props
  */
 export function AppSidebar({ navItems, isOpen, onClose, familyCount }) {
   return (
@@ -10,7 +11,7 @@ export function AppSidebar({ navItems, isOpen, onClose, familyCount }) {
       <aside className={`sidebar ${isOpen ? 'open' : ''}`} aria-label="Sidebar">
         <div>
           <div className="brand-block" style={{ justifyContent: 'space-between' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+            <div className="flex-row-center gap-11">
               <div className="brand-mark" aria-hidden="true">
                 <Wind size={19} />
               </div>
@@ -50,7 +51,7 @@ export function AppSidebar({ navItems, isOpen, onClose, familyCount }) {
 
         <div className="sidebar-footer">
           <div className="sidebar-guidance-pill">
-            <Sparkles size={15} color="#0F766E" aria-hidden="true" />
+            <Sparkles size={15} color="var(--brand-primary)" aria-hidden="true" />
             <span>AI-powered pollution guidance</span>
           </div>
 

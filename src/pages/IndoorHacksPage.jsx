@@ -4,6 +4,9 @@ import { hackCategories } from '../data/recommendations';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
 import { HackCard } from '../components/HackCard';
 
+/**
+ * Searchable indoor air quality habits catalog filtered by category and active status.
+ */
 export function IndoorHacksPage() {
   const { indoorHacks, appliedHackIds, toggleHackApplied } = useAirWiseStore();
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -29,42 +32,20 @@ export function IndoorHacksPage() {
 
   return (
     <div className="page-enter">
-      <div
-        className="card"
-        style={{
-          marginBottom: 18,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 14,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 280px' }}>
-          <span
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 10,
-              backgroundColor: 'var(--status-good-bg)',
-              color: 'var(--status-good)',
-              display: 'grid',
-              placeItems: 'center',
-              flexShrink: 0,
-            }}
-          >
+      <div className="card hacks-toolbar">
+        <div className="flex-row-center gap-12" style={{ flex: '1 1 280px' }}>
+          <span className="summary-icon-good" aria-hidden="true">
             <CheckCircle2 size={20} />
           </span>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>
+          <div className="flex-1-min">
+            <div className="card-title-md">
               {appliedHackIds.length} of {indoorHacks.length} indoor habits active today
             </div>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+            <div className="text-secondary-md">
               Most steps cost ₹0 and lower indoor dust recirculation during smog peaks.
             </div>
             <div
-              className="progress-track"
-              style={{ maxWidth: 320 }}
+              className="progress-track progress-track-bounded"
               role="progressbar"
               aria-valuenow={progressPct}
               aria-valuemin={0}
@@ -76,22 +57,11 @@ export function IndoorHacksPage() {
           </div>
         </div>
 
-        <div style={{ position: 'relative', minWidth: 0, width: '100%', maxWidth: 280, flex: '1 1 220px' }}>
-          <Search
-            size={15}
-            aria-hidden="true"
-            style={{
-              position: 'absolute',
-              left: 11,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--text-muted)',
-            }}
-          />
+        <div className="search-input-wrap hacks-search-box">
+          <Search size={15} className="search-input-icon" aria-hidden="true" />
           <input
             type="text"
-            className="form-input"
-            style={{ paddingLeft: 34 }}
+            className="form-input form-input-with-icon"
             placeholder="Search indoor tips..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -100,7 +70,7 @@ export function IndoorHacksPage() {
         </div>
       </div>
 
-      <div className="filter-pills" style={{ marginBottom: 18 }} role="group" aria-label="Filter hacks by category">
+      <div className="filter-pills mb-18" role="group" aria-label="Filter hacks by category">
         {hackCategories.map((category) => (
           <button
             key={category}
@@ -115,7 +85,7 @@ export function IndoorHacksPage() {
       </div>
 
       {filteredHacks.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: 36, color: 'var(--text-secondary)' }}>
+        <div className="card status-state-panel">
           No indoor hacks matched “{searchQuery}”. Try clearing the search filter.
         </div>
       ) : (

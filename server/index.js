@@ -38,6 +38,11 @@ export {
   sanitizeErrorMessage,
 };
 
+/**
+ * Configures and returns the hardened Express API application instance.
+ * @param {{ rateLimitMax?: number, aiRateLimitMax?: number, bypassRateLimitInTest?: boolean }} [options]
+ * @returns {import('express').Express}
+ */
 export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateLimitInTest = true } = {}) {
   const app = express();
   const getKeys = () => ({

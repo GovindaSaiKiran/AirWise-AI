@@ -4,13 +4,11 @@ import {
   Bike,
   Bus,
   Car,
-  CheckCircle2,
   Construction,
   Factory,
   Flame,
   Home,
   Leaf,
-  Plus,
   ShieldCheck,
   Sparkles,
   User,
@@ -18,6 +16,10 @@ import {
   Wind,
 } from 'lucide-react';
 
+/**
+ * Renders the icon corresponding to a family member guidance category.
+ * @param {{ category: string, size?: number }} props
+ */
 export function CategoryIcon({ category, size = 16 }) {
   switch (category) {
     case 'commute':
@@ -33,6 +35,10 @@ export function CategoryIcon({ category, size = 16 }) {
   }
 }
 
+/**
+ * Renders the icon corresponding to an indoor air quality hack key.
+ * @param {{ iconKey: string, size?: number }} props
+ */
 export function HackIcon({ iconKey, size = 18 }) {
   switch (iconKey) {
     case 'window':
@@ -54,6 +60,10 @@ export function HackIcon({ iconKey, size = 18 }) {
   }
 }
 
+/**
+ * Renders the icon corresponding to a community pollution report category.
+ * @param {{ typeId: string, size?: number }} props
+ */
 export function ReportTypeIcon({ typeId, size = 16 }) {
   switch (typeId) {
     case 'garbage':
@@ -68,6 +78,10 @@ export function ReportTypeIcon({ typeId, size = 16 }) {
   }
 }
 
+/**
+ * Renders a transport mode icon (`bus` or fallback `bike`).
+ * @param {{ iconKey: string, size?: number }} props
+ */
 export function TransportIcon({ iconKey, size = 20 }) {
   if (iconKey === 'bus') return <Bus size={size} />;
   return <Bike size={size} />;

@@ -11,6 +11,116 @@ const SUGGESTION_CARDS = [
   { emoji: '🚗', text: "What's the cleaner way to commute today?" },
 ];
 
+function getStatusIndicator(isAiAvailable) {
+  if (isAiAvailable === null) return { label: 'Checking', color: '#56635D' };
+  if (isAiAvailable) return { label: 'Ready', color: '#15803D' };
+  return { label: 'Unavailable', color: '#DC2626' };
+}
+
+function AiEmptySuggestions({ onSelect, disabled }) {
+  return (
+    <div className="ai-empty-state">
+      <div className="ai-empty-icon" aria-hidden="true">
+        <Sparkles size={20} />
+      </div>
+      <h3 className="ai-empty-title">AirWise AI</h3>
+      <p className="ai-empty-desc">
+        Ask me anything about today’s air, your routine, or your family’s exposure.
+      </p>
+      <div className="ai-try-label">Try:</div>
+      <div className="ai-suggestion-list">
+        {SUGGESTION_CARDS.map((card) => (
+          <button
+            key={card.text}
+            type="button"
+            className="ai-suggestion-card"
+            onClick={() => onSelect(card.text)}
+            disabled={disabled}
+          >
+            <span className="ai-suggestion-emoji" aria-hidden="true">
+              {card.emoji}
+            </span>
+            <span>{card.text}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ChatMessageItem({ msg, isThinking, onRetry }) {
+  if (msg.sender === 'user') return <div className="chat-bubble-user">{msg.content}</div>;
+  if (msg.isError) {
+    return (
+      <div className="chat-card-ai chat-card-error" role="alert">
+        <div className="flex-row-center gap-8 form-error-msg" style={{ fontSize: 13.5 }}>
+          <AlertCircle size={16} aria-hidden="true" />
+          <span>Assistant unavailable</span>
+        </div>
+        <ChatMarkdown content={msg.content} />
+        {msg.retryText && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-retry-compact"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => onRetry(msg.retryText, { isRetry: true })}
+            disabled={isThinking}
+          >
+            <RefreshCw size={13} aria-hidden="true" />
+            <span>Try again</span>
+          </button>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="chat-card-ai">
+      <ChatMarkdown content={msg.content} />
+    </div>
+  );
+}
+
+function AiPanelHeader({ status, showClear, onClear, onClose }) {
+  return (
+    <div className="assistant-header">
+      <div>
+        <div className="assistant-title-row">
+          <span className="assistant-badge" aria-hidden="true">
+            <Sparkles size={15} />
+          </span>
+          <h2 className="assistant-title">AirWise AI</h2>
+          <span className="ai-status-pill" style={{ color: status.color }} aria-live="polite">
+            <span className="live-dot" style={{ backgroundColor: status.color }} aria-hidden="true" />
+            <span>{status.label}</span>
+          </span>
+        </div>
+        <p className="assistant-subtitle">Your personal pollution copilot</p>
+      </div>
+
+      <div className="flex-row-center gap-6">
+        {showClear && (
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            onClick={onClear}
+            title="Start new conversation"
+            aria-label="Clear conversation"
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+          </button>
+        )}
+        <button type="button" className="assistant-close-btn" onClick={onClose} aria-label="Close AirWise AI">
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Right-hand AirWise AI assistant chat panel with contextual quick prompts and markdown responses.
+ * @param {{ isOpen: boolean, onClose: () => void }} props
+ */
 export function AiAssistantPanel({ isOpen, onClose }) {
   const {
     assistantMessages,
@@ -24,13 +134,9 @@ export function AiAssistantPanel({ isOpen, onClose }) {
 
   useEffect(() => {
     const el = messagesRef.current;
-    if (!el) return;
-    if (assistantMessages.length === 0 && !isAssistantThinking) return;
+    if (!el || (assistantMessages.length === 0 && !isAssistantThinking)) return;
     if (typeof el.scrollTo === 'function') {
-      el.scrollTo({
-        top: el.scrollHeight,
-        behavior: 'smooth',
-      });
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     } else {
       el.scrollTop = el.scrollHeight;
     }
@@ -43,51 +149,14 @@ export function AiAssistantPanel({ isOpen, onClose }) {
     setInput('');
   };
 
-  const statusLabel =
-    isAiAvailable === null ? 'Checking' : isAiAvailable ? 'Ready' : 'Unavailable';
-  const statusColor =
-    isAiAvailable === null ? '#56635D' : isAiAvailable ? '#15803D' : '#DC2626';
-
   return (
     <aside className={`assistant-column ${isOpen ? 'open' : ''}`} aria-label="AirWise AI Assistant">
-      <div className="assistant-header">
-        <div>
-          <div className="assistant-title-row">
-            <span className="assistant-badge" aria-hidden="true">
-              <Sparkles size={15} />
-            </span>
-            <h2 className="assistant-title">AirWise AI</h2>
-            <span className="ai-status-pill" style={{ color: statusColor }} aria-live="polite">
-              <span className="live-dot" style={{ backgroundColor: statusColor }} aria-hidden="true" />
-              <span>{statusLabel}</span>
-            </span>
-          </div>
-          <p className="assistant-subtitle">Your personal pollution copilot</p>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          {assistantMessages.length > 0 && (
-            <button
-              type="button"
-              className="icon-btn"
-              style={{ width: 36, height: 36 }}
-              onClick={clearAssistantMessages}
-              title="Start new conversation"
-              aria-label="Clear conversation"
-            >
-              <RotateCcw size={14} aria-hidden="true" />
-            </button>
-          )}
-          <button
-            type="button"
-            className="assistant-close-btn"
-            onClick={onClose}
-            aria-label="Close AirWise AI"
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <AiPanelHeader
+        status={getStatusIndicator(isAiAvailable)}
+        showClear={assistantMessages.length > 0}
+        onClear={clearAssistantMessages}
+        onClose={onClose}
+      />
 
       <div
         className="assistant-messages"
@@ -99,74 +168,11 @@ export function AiAssistantPanel({ isOpen, onClose }) {
         aria-label="AirWise AI conversation"
       >
         {assistantMessages.length === 0 ? (
-          <div className="ai-empty-state">
-            <div className="ai-empty-icon" aria-hidden="true">
-              <Sparkles size={20} />
-            </div>
-            <h3 className="ai-empty-title">AirWise AI</h3>
-            <p className="ai-empty-desc">
-              Ask me anything about today’s air, your routine, or your family’s exposure.
-            </p>
-
-            <div className="ai-try-label">Try:</div>
-            <div className="ai-suggestion-list">
-              {SUGGESTION_CARDS.map((card) => (
-                <button
-                  key={card.text}
-                  type="button"
-                  className="ai-suggestion-card"
-                  onClick={() => sendAssistantMessage(card.text)}
-                  disabled={isAssistantThinking}
-                >
-                  <span className="ai-suggestion-emoji" aria-hidden="true">
-                    {card.emoji}
-                  </span>
-                  <span>{card.text}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <AiEmptySuggestions onSelect={sendAssistantMessage} disabled={isAssistantThinking} />
         ) : (
-          assistantMessages.map((msg) =>
-            msg.sender === 'user' ? (
-              <div key={msg.id} className="chat-bubble-user">
-                {msg.content}
-              </div>
-            ) : msg.isError ? (
-              <div key={msg.id} className="chat-card-ai chat-card-error" role="alert">
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    color: 'var(--status-unhealthy)',
-                    fontWeight: 600,
-                    fontSize: 13.5,
-                  }}
-                >
-                  <AlertCircle size={16} aria-hidden="true" />
-                  <span>Assistant unavailable</span>
-                </div>
-                <ChatMarkdown content={msg.content} />
-                {msg.retryText && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ alignSelf: 'flex-start', padding: '6px 12px', fontSize: 12.5 }}
-                    onClick={() => sendAssistantMessage(msg.retryText, { isRetry: true })}
-                    disabled={isAssistantThinking}
-                  >
-                    <RefreshCw size={13} aria-hidden="true" />
-                    <span>Try again</span>
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div key={msg.id} className="chat-card-ai">
-                <ChatMarkdown content={msg.content} />
-              </div>
-            )
-          )
+          assistantMessages.map((msg) => (
+            <ChatMessageItem key={msg.id} msg={msg} isThinking={isAssistantThinking} onRetry={sendAssistantMessage} />
+          ))
         )}
 
         {isAssistantThinking && (

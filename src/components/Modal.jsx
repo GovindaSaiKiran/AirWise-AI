@@ -4,6 +4,43 @@ import { X } from 'lucide-react';
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+function focusModalEntry(card) {
+  if (!card) return;
+  const autoFocusTarget = card.querySelector('[data-autofocus]');
+  if (autoFocusTarget && typeof autoFocusTarget.focus === 'function') {
+    autoFocusTarget.focus();
+    return;
+  }
+  const focusables = card.querySelectorAll(FOCUSABLE_SELECTOR);
+  if (focusables.length > 0) {
+    focusables[0].focus();
+  } else {
+    card.focus();
+  }
+}
+
+function handleModalTabTrap(e, card) {
+  if (!card) return;
+  const focusables = Array.from(card.querySelectorAll(FOCUSABLE_SELECTOR));
+  if (focusables.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey && document.activeElement === first) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+/**
+ * Accessible dialog modal with focus trapping, Escape key handling, and focus restoration.
+ * @param {{ isOpen: boolean, onClose: () => void, title: string, subtitle?: string, children: import('react').ReactNode }} props
+ */
 export function Modal({ isOpen, onClose, title, subtitle, children }) {
   const titleId = useId();
   const subtitleId = useId();
@@ -19,49 +56,14 @@ export function Modal({ isOpen, onClose, title, subtitle, children }) {
     if (!isOpen) return undefined;
 
     previousFocusRef.current = document.activeElement;
-
-    const focusInitial = () => {
-      const card = cardRef.current;
-      if (!card) return;
-      const autoFocusTarget = card.querySelector('[data-autofocus]');
-      if (autoFocusTarget && typeof autoFocusTarget.focus === 'function') {
-        autoFocusTarget.focus();
-        return;
-      }
-      const focusables = card.querySelectorAll(FOCUSABLE_SELECTOR);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      } else {
-        card.focus();
-      }
-    };
-
-    const timer = setTimeout(focusInitial, 0);
+    const timer = setTimeout(() => focusModalEntry(cardRef.current), 0);
 
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         onCloseRef.current?.();
-        return;
-      }
-
-      if (e.key === 'Tab') {
-        const card = cardRef.current;
-        if (!card) return;
-        const focusables = Array.from(card.querySelectorAll(FOCUSABLE_SELECTOR));
-        if (focusables.length === 0) {
-          e.preventDefault();
-          return;
-        }
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+      } else if (e.key === 'Tab') {
+        handleModalTabTrap(e, cardRef.current);
       }
     };
 
@@ -94,14 +96,11 @@ export function Modal({ isOpen, onClose, title, subtitle, children }) {
       >
         <div className="modal-header">
           <div>
-            <h3 id={titleId} style={{ fontSize: 18, fontWeight: 700 }}>
+            <h3 id={titleId} className="card-title-xl">
               {title}
             </h3>
             {subtitle && (
-              <p
-                id={subtitleId}
-                style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 2 }}
-              >
+              <p id={subtitleId} className="text-secondary-md mt-2">
                 {subtitle}
               </p>
             )}

@@ -163,7 +163,7 @@ async function resolveZoneLabels(lat, lon, geoapifyKey) {
   );
 }
 
-function buildZoneRecord(offset, reading, label, lat, lon) {
+function buildZoneRecord({ offset, reading, label, lat, lon }) {
   const pm25 = roundOrNull(reading?.pm2_5);
   const rawAqi = roundOrNull(reading?.us_aqi);
   const zoneAqi = rawAqi ?? (pm25 !== null ? pm25ToUsAqi(reading.pm2_5) : 0);
@@ -206,6 +206,6 @@ export async function fetchCommunityZonesData(lat, lon, geoapifyKey) {
   const list = Array.isArray(rawJson) ? rawJson : [rawJson];
   const labels = await resolveZoneLabels(lat, lon, geoapifyKey);
   return ZONE_OFFSETS.map((offset, idx) =>
-    buildZoneRecord(offset, list[idx]?.current, labels[idx], lat, lon)
+    buildZoneRecord({ offset, reading: list[idx]?.current, label: labels[idx], lat, lon })
   );
 }

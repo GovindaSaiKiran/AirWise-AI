@@ -32,7 +32,7 @@ function renderInlineFormatting(text) {
             href={href}
             target="_blank"
             rel="noopener noreferrer"
-            style={{ color: 'var(--brand-accent)', textDecoration: 'underline' }}
+            className="text-link-accent"
           >
             {label}
           </a>
@@ -45,7 +45,7 @@ function renderInlineFormatting(text) {
   });
 }
 
-export const ChatMarkdown = memo(function ChatMarkdown({ content }) {
+function ChatMarkdownView({ content }) {
   if (!content) return null;
 
   const lines = String(content).split(/\r?\n/);
@@ -108,4 +108,9 @@ export const ChatMarkdown = memo(function ChatMarkdown({ content }) {
       })}
     </div>
   );
-});
+}
+
+/**
+ * Memoized safe markdown renderer for AirWise AI chat bubbles.
+ */
+export const ChatMarkdown = memo(ChatMarkdownView);

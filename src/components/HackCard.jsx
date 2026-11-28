@@ -4,16 +4,14 @@ import { HackIcon } from './IconResolver';
 
 function HackDetailsDrawer({ whyItHelps, steps }) {
   return (
-    <div className="expand-drawer" style={{ marginTop: 12 }}>
+    <div className="expand-drawer mt-12">
       <div>
         <strong>Why it helps:</strong> {whyItHelps}
       </div>
       {steps.length > 0 && (
-        <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+        <ul className="hack-steps-list">
           {steps.map((step) => (
-            <li key={step} style={{ marginBottom: 2 }}>
-              {step}
-            </li>
+            <li key={step}>{step}</li>
           ))}
         </ul>
       )}
@@ -21,6 +19,10 @@ function HackDetailsDrawer({ whyItHelps, steps }) {
   );
 }
 
+/**
+ * Actionable indoor air quality habit card with expandable rationale and apply toggle.
+ * @param {{ hack: object, isApplied: boolean, onToggleApplied: (id: string) => void, showDetailsToggle?: boolean }} props
+ */
 export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle = true }) {
   const [expanded, setExpanded] = useState(false);
   const Chevron = expanded ? ChevronUp : ChevronDown;
@@ -33,20 +35,10 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
           <div className="hack-icon-box">
             <HackIcon iconKey={hack.iconKey} size={18} />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+          <div className="flex-1-min">
+            <div className="flex-row-between gap-8" style={{ alignItems: 'flex-start' }}>
               <h3 className="hack-title">{hack.title}</h3>
-              <span
-                className="badge"
-                style={{
-                  backgroundColor: '#F3F2EC',
-                  color: 'var(--text-secondary)',
-                  fontSize: 11,
-                  flexShrink: 0,
-                }}
-              >
-                {hack.costLabel}
-              </span>
+              <span className="badge badge-neutral-sm">{hack.costLabel}</span>
             </div>
             <p className="hack-desc">{hack.shortExplanation}</p>
           </div>
@@ -59,8 +51,7 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
         {showDetailsToggle ? (
           <button
             type="button"
-            className="btn btn-ghost"
-            style={{ fontSize: 12.5, padding: '4px 8px' }}
+            className="btn btn-ghost btn-compact"
             onClick={() => setExpanded((prev) => !prev)}
             aria-expanded={expanded}
           >
@@ -68,7 +59,7 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
             <Chevron size={14} aria-hidden="true" />
           </button>
         ) : (
-          <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{hack.category}</span>
+          <span className="text-muted-sm">{hack.category}</span>
         )}
 
         <button

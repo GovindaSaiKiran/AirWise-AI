@@ -3,6 +3,29 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
+const STRICT_CORE_RULES = {
+  ...js.configs.recommended.rules,
+  'no-console': ['error', { allow: ['warn', 'error', 'info'] }],
+  'no-var': 'error',
+  'no-duplicate-imports': 'error',
+  'object-shorthand': 'error',
+  'no-useless-return': 'error',
+  'no-else-return': 'error',
+  'no-nested-ternary': 'error',
+  'no-unneeded-ternary': 'error',
+  'no-param-reassign': 'error',
+  'no-shadow': 'error',
+  'default-param-last': 'error',
+  'prefer-template': 'error',
+  'prefer-const': 'error',
+  eqeqeq: ['error', 'always', { null: 'ignore' }],
+  complexity: ['error', 10],
+  'max-depth': ['error', 3],
+  'max-params': ['error', 4],
+  'max-lines': ['error', { max: 210, skipBlankLines: true, skipComments: true }],
+  'max-lines-per-function': ['error', { max: 90, skipBlankLines: true, skipComments: true }],
+};
+
 export default [
   { ignores: ['dist', 'coverage', 'node_modules'] },
   {
@@ -21,21 +44,11 @@ export default [
       'react-refresh': reactRefresh,
     },
     rules: {
-      ...js.configs.recommended.rules,
+      ...STRICT_CORE_RULES,
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^[A-Z_]', caughtErrorsIgnorePattern: '^_' }],
-      'no-console': ['error', { allow: ['warn', 'error', 'info'] }],
-      'no-var': 'error',
-      'no-duplicate-imports': 'error',
-      'object-shorthand': 'error',
-      'no-useless-return': 'error',
-      'no-else-return': 'error',
-      complexity: ['error', 10],
-      'max-depth': ['error', 3],
       'react-hooks/exhaustive-deps': 'error',
-      eqeqeq: ['error', 'always', { null: 'ignore' }],
-      'prefer-const': 'error',
     },
   },
   {
@@ -46,18 +59,8 @@ export default [
       sourceType: 'module',
     },
     rules: {
-      ...js.configs.recommended.rules,
+      ...STRICT_CORE_RULES,
       'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
-      'no-console': ['error', { allow: ['warn', 'error', 'info'] }],
-      'no-var': 'error',
-      'no-duplicate-imports': 'error',
-      'object-shorthand': 'error',
-      'no-useless-return': 'error',
-      'no-else-return': 'error',
-      complexity: ['error', 10],
-      'max-depth': ['error', 3],
-      eqeqeq: ['error', 'always', { null: 'ignore' }],
-      'prefer-const': 'error',
     },
   },
   {

@@ -16,8 +16,53 @@ const DEFAULT_COORDS = {
   longitude: 78.4867,
 };
 
+function toggleListItem(prev, id) {
+  return prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id];
+}
+
+function createNotification(title, message, type) {
+  return {
+    id: `notif-${type}-${Date.now()}`,
+    title,
+    message,
+    time: 'Just now',
+    unread: true,
+    type,
+  };
+}
+
+function buildNewReport(reportInput, currentLocation) {
+  const chosenType = reportTypes.find((t) => t.id === reportInput.typeId) || reportTypes[0];
+  return {
+    id: `rep-${Date.now()}`,
+    typeId: chosenType.id,
+    typeLabel: chosenType.label,
+    zoneName: reportInput.zoneName || currentLocation.city,
+    locationDetail: reportInput.locationDetail.trim(),
+    note: reportInput.note.trim(),
+    latitude: reportInput.latitude || currentLocation.latitude,
+    longitude: reportInput.longitude || currentLocation.longitude,
+    timeAgo: 'Just now',
+    confirmations: 1,
+    confirmedByMe: true,
+  };
+}
+
+function updateConfirmationList(reports, reportId) {
+  return reports.map((r) => {
+    if (r.id !== reportId) return r;
+    const nextConfirmed = !r.confirmedByMe;
+    return {
+      ...r,
+      confirmedByMe: nextConfirmed,
+      confirmations: nextConfirmed ? r.confirmations + 1 : Math.max(0, r.confirmations - 1),
+    };
+  });
+}
+
 /**
  * Root state provider orchestrating live telemetry, household profiles, field reports, and AI context.
+ * @param {{ children: import('react').ReactNode }} props
  */
 export function AirWiseProvider({ children }) {
   const [currentLocation, setCurrentLocation] = usePersistedState('airwise_current_location', DEFAULT_COORDS);
@@ -30,149 +75,35 @@ export function AirWiseProvider({ children }) {
   const family = useFamilyProfiles(currentLocation, env.airQuality, env.weather);
 
   const buildAiContext = useCallback(
-    () =>
-      buildAirWiseContext({
-        currentLocation,
-        airQuality: env.airQuality,
-        weather: env.weather,
-        familyMembers: family.familyMembers,
-      }),
+    () => buildAirWiseContext({ currentLocation, airQuality: env.airQuality, weather: env.weather, familyMembers: family.familyMembers }),
     [currentLocation, env.airQuality, env.weather, family.familyMembers]
   );
 
   const chat = useAssistantChat(buildAiContext);
 
-  const selectLocation = useCallback(
-    (loc) => {
-      setCurrentLocation({
-        city: loc.city,
-        region: loc.region || loc.formatted || '',
-        latitude: loc.latitude,
-        longitude: loc.longitude,
-      });
-      setNotifications((prev) => [
-        {
-          id: `notif-loc-${Date.now()}`,
-          title: `Switched location to ${loc.city}`,
-          message: 'Updating live environmental conditions from local monitoring stations.',
-          time: 'Just now',
-          unread: true,
-          type: 'window',
-        },
-        ...prev,
-      ]);
-    },
-    [setCurrentLocation]
-  );
+  const selectLocation = useCallback((loc) => {
+    setCurrentLocation({ city: loc.city, region: loc.region || loc.formatted || '', latitude: loc.latitude, longitude: loc.longitude });
+    setNotifications((prev) => [createNotification(`Switched location to ${loc.city}`, 'Updating live environmental conditions from local monitoring stations.', 'window'), ...prev]);
+  }, [setCurrentLocation]);
 
-  const toggleHackApplied = useCallback(
-    (hackId) => {
-      setAppliedHackIds((prev) =>
-        prev.includes(hackId) ? prev.filter((id) => id !== hackId) : [...prev, hackId]
-      );
-    },
-    [setAppliedHackIds]
-  );
+  const toggleHackApplied = useCallback((id) => setAppliedHackIds((prev) => toggleListItem(prev, id)), [setAppliedHackIds]);
+  const toggleImpactAdopted = useCallback((id) => setAdoptedImpactIds((prev) => toggleListItem(prev, id)), [setAdoptedImpactIds]);
 
-  const toggleImpactAdopted = useCallback(
-    (impactId) => {
-      setAdoptedImpactIds((prev) =>
-        prev.includes(impactId) ? prev.filter((id) => id !== impactId) : [...prev, impactId]
-      );
-    },
-    [setAdoptedImpactIds]
-  );
+  const addCommunityReport = useCallback((input) => {
+    const newReport = buildNewReport(input, currentLocation);
+    setCommunityReports((prev) => [newReport, ...prev]);
+    setNotifications((prev) => [createNotification(`Report submitted: ${newReport.typeLabel}`, `${newReport.zoneName} · ${newReport.locationDetail}`, 'community'), ...prev]);
+  }, [currentLocation, setCommunityReports]);
 
-  const addCommunityReport = useCallback(
-    (reportInput) => {
-      const chosenType = reportTypes.find((t) => t.id === reportInput.typeId) || reportTypes[0];
-      const newReport = {
-        id: `rep-${Date.now()}`,
-        typeId: chosenType.id,
-        typeLabel: chosenType.label,
-        zoneName: reportInput.zoneName || currentLocation.city,
-        locationDetail: reportInput.locationDetail.trim(),
-        note: reportInput.note.trim(),
-        latitude: reportInput.latitude || currentLocation.latitude,
-        longitude: reportInput.longitude || currentLocation.longitude,
-        timeAgo: 'Just now',
-        confirmations: 1,
-        confirmedByMe: true,
-      };
-      setCommunityReports((prev) => [newReport, ...prev]);
-      setNotifications((prev) => [
-        {
-          id: `notif-${Date.now()}`,
-          title: `Report submitted: ${newReport.typeLabel}`,
-          message: `${newReport.zoneName} · ${newReport.locationDetail}`,
-          time: 'Just now',
-          unread: true,
-          type: 'community',
-        },
-        ...prev,
-      ]);
-    },
-    [currentLocation.city, currentLocation.latitude, currentLocation.longitude, setCommunityReports]
-  );
+  const toggleConfirmReport = useCallback((id) => setCommunityReports((prev) => updateConfirmationList(prev, id)), [setCommunityReports]);
+  const markAllNotificationsRead = useCallback(() => setNotifications((prev) => prev.map((n) => ({ ...n, unread: false }))), []);
 
-  const toggleConfirmReport = useCallback(
-    (reportId) => {
-      setCommunityReports((prev) =>
-        prev.map((r) => {
-          if (r.id !== reportId) return r;
-          const nextConfirmed = !r.confirmedByMe;
-          return {
-            ...r,
-            confirmedByMe: nextConfirmed,
-            confirmations: nextConfirmed ? r.confirmations + 1 : Math.max(0, r.confirmations - 1),
-          };
-        })
-      );
-    },
-    [setCommunityReports]
-  );
-
-  const markAllNotificationsRead = useCallback(() => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      currentLocation,
-      ...env,
-      dailyTimeline: env.airQuality?.dailyTimeline || [],
-      ...family,
-      indoorHacks: initialIndoorHacks,
-      appliedHackIds,
-      impactActions: initialImpactActions,
-      adoptedImpactIds,
-      communityReports,
-      notifications,
-      ...chat,
-      selectLocation,
-      toggleHackApplied,
-      toggleImpactAdopted,
-      addCommunityReport,
-      toggleConfirmReport,
-      markAllNotificationsRead,
-    }),
-    [
-      currentLocation,
-      env,
-      family,
-      appliedHackIds,
-      adoptedImpactIds,
-      communityReports,
-      notifications,
-      chat,
-      selectLocation,
-      toggleHackApplied,
-      toggleImpactAdopted,
-      addCommunityReport,
-      toggleConfirmReport,
-      markAllNotificationsRead,
-    ]
-  );
+  const value = useMemo(() => ({
+    currentLocation, ...env, dailyTimeline: env.airQuality?.dailyTimeline || [], ...family,
+    indoorHacks: initialIndoorHacks, appliedHackIds, impactActions: initialImpactActions,
+    adoptedImpactIds, communityReports, notifications, ...chat,
+    selectLocation, toggleHackApplied, toggleImpactAdopted, addCommunityReport, toggleConfirmReport, markAllNotificationsRead,
+  }), [currentLocation, env, family, appliedHackIds, adoptedImpactIds, communityReports, notifications, chat, selectLocation, toggleHackApplied, toggleImpactAdopted, addCommunityReport, toggleConfirmReport, markAllNotificationsRead]);
 
   return <AirWiseContext.Provider value={value}>{children}</AirWiseContext.Provider>;
 }

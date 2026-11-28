@@ -10,6 +10,7 @@ function formatProfileSummary(member) {
 
 /**
  * Household member card showing tailored pollution guidance and adoption toggle.
+ * @param {{ member: object, onToggleAdopted: (id: string) => void }} props
  */
 export function FamilyPlanCard({ member, onToggleAdopted }) {
   const [expanded, setExpanded] = useState(false);
@@ -26,7 +27,7 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
           >
             {member.name.slice(0, 1).toUpperCase()}
           </div>
-          <div style={{ minWidth: 0 }}>
+          <div className="min-w-0">
             <div className="family-name">{member.name}</div>
             <div className="family-profile-line">{formatProfileSummary(member)}</div>
             {member.outdoorActivity && (
@@ -56,8 +57,7 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
       <div className="family-card-actions">
         <button
           type="button"
-          className="btn btn-ghost"
-          style={{ fontSize: 12.5, padding: '4px 8px' }}
+          className="btn btn-ghost btn-compact"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
         >

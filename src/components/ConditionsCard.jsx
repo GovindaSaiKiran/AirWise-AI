@@ -1,4 +1,5 @@
-import { Droplets, Gauge, RefreshCw, Thermometer, Wind } from 'lucide-react';
+import { Droplets, Gauge, Thermometer, Wind } from 'lucide-react';
+import { LoadingState } from './StatusState';
 
 function buildConditionItems(weather, airQuality) {
   const formatMetric = (val, unit) => (val != null ? `${val}${unit}` : 'N/A');
@@ -6,22 +7,24 @@ function buildConditionItems(weather, airQuality) {
     { label: 'Temperature', value: formatMetric(weather.temperature, '°C'), icon: Thermometer },
     { label: 'Wind', value: formatMetric(weather.windSpeed, ' km/h'), icon: Wind },
     { label: 'Humidity', value: formatMetric(weather.humidity, '%'), icon: Droplets },
-    { label: 'Main pollutant', value: airQuality?.mainPollutant || (airQuality?.pm25 ? 'PM2.5' : 'N/A'), icon: Gauge },
+    {
+      label: 'Main pollutant',
+      value: airQuality?.mainPollutant || (airQuality?.pm25 ? 'PM2.5' : 'N/A'),
+      icon: Gauge,
+    },
   ];
 }
 
 /**
  * Displays live weather dispersion telemetry alongside main pollutant context.
+ * @param {{ weather: object | null, airQuality: object | null, isLoading: boolean, error: string }} props
  */
 export function ConditionsCard({ weather, airQuality, isLoading, error }) {
   if (isLoading) {
     return (
       <section className="card" aria-label="Conditions Now">
-        <h2 style={{ fontSize: 16, fontWeight: 700 }}>Conditions Now</h2>
-        <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
-          <RefreshCw size={20} className="spin-icon" style={{ margin: '0 auto 8px' }} />
-          <div style={{ fontSize: 13 }}>Loading live weather conditions…</div>
-        </div>
+        <h2 className="card-title-md">Conditions Now</h2>
+        <LoadingState message="Loading live weather conditions…" />
       </section>
     );
   }
@@ -29,10 +32,8 @@ export function ConditionsCard({ weather, airQuality, isLoading, error }) {
   if (error || !weather) {
     return (
       <section className="card" aria-label="Conditions Now">
-        <h2 style={{ fontSize: 16, fontWeight: 700 }}>Conditions Now</h2>
-        <div style={{ padding: '20px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-          Weather data currently unavailable.
-        </div>
+        <h2 className="card-title-md">Conditions Now</h2>
+        <div className="status-state-panel">Weather data currently unavailable.</div>
       </section>
     );
   }
@@ -41,9 +42,9 @@ export function ConditionsCard({ weather, airQuality, isLoading, error }) {
 
   return (
     <section className="card" aria-label="Conditions Now">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <h2 style={{ fontSize: 16, fontWeight: 700 }}>Conditions Now</h2>
-        <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Live weather</span>
+      <div className="flex-row-between gap-8">
+        <h2 className="card-title-md">Conditions Now</h2>
+        <span className="text-muted-xs">Live weather</span>
       </div>
 
       <div className="conditions-grid">
@@ -51,7 +52,7 @@ export function ConditionsCard({ weather, airQuality, isLoading, error }) {
           const Icon = item.icon;
           return (
             <div key={item.label} className="condition-tile">
-              <div className="condition-icon">
+              <div className="condition-icon" aria-hidden="true">
                 <Icon size={16} />
               </div>
               <div>
@@ -64,9 +65,7 @@ export function ConditionsCard({ weather, airQuality, isLoading, error }) {
       </div>
 
       {airQuality?.dispersionNote && (
-        <p style={{ marginTop: 10, fontSize: 12.5, color: 'var(--text-secondary)' }}>
-          {airQuality.dispersionNote}
-        </p>
+        <p className="text-secondary-sm mt-10">{airQuality.dispersionNote}</p>
       )}
     </section>
   );

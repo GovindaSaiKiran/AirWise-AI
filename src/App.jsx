@@ -22,17 +22,15 @@ const CommunityPage = lazy(() =>
 
 function RouteLoadingFallback() {
   return (
-    <div
-      className="card"
-      role="status"
-      aria-live="polite"
-      style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--text-muted)' }}
-    >
+    <div className="card status-state-panel" role="status" aria-live="polite">
       Loading view…
     </div>
   );
 }
 
+/**
+ * Root AirWise router and lazy-loaded route shell wrapped in shared environmental state.
+ */
 export default function App() {
   return (
     <AirWiseProvider>
