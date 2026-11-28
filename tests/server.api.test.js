@@ -347,6 +347,14 @@ describe('Express API & Environmental Logic', () => {
     expect(badOrigin.status).toBe(403);
     expect(badOrigin.body.error).toContain('CORS');
 
+    const sameOriginPost = await request(app)
+      .post('/api/ai/chat')
+      .set('Origin', 'https://airwise-ai.vercel.app')
+      .set('x-forwarded-host', 'airwise-ai.vercel.app')
+      .send({ message: '' });
+    expect(sameOriginPost.status).toBe(400);
+    expect(sameOriginPost.body.error).toBe('Message is required');
+
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({

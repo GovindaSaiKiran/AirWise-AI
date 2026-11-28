@@ -18,15 +18,34 @@ export function securityHeadersMiddleware(_req, res, next) {
 }
 
 export function createCorsMiddleware(allowedOrigins) {
-  return cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
+  return cors((req, callback) => {
+    const origin = req.headers.origin;
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, { origin: true });
+    }
+
+    const requestHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+
+    if (requestHost) {
+      try {
+        const originUrl = new URL(origin);
+        if (
+          (originUrl.protocol === 'https:' || originUrl.protocol === 'http:') &&
+          originUrl.host.toLowerCase() === requestHost
+        ) {
+          return callback(null, { origin: true });
+        }
+      } catch {
+        // Malformed Origin header falls through to 403 rejection
       }
-      const err = new Error('Origin not allowed by CORS policy');
-      err.statusCode = 403;
-      return callback(err);
-    },
+    }
+
+    const err = new Error('Origin not allowed by CORS policy');
+    err.statusCode = 403;
+    return callback(err);
   });
 }
 

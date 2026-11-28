@@ -56,6 +56,7 @@ export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateL
   const responseCache = new TtlCache({ maxEntries: 250 });
   const cachedDedupe = createCachedDedupe(responseCache);
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(securityHeadersMiddleware);
   app.use(requestObservabilityMiddleware);
