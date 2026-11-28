@@ -30,16 +30,15 @@ function buildDispersionNote(temperature, windSpeed) {
   return `${temperature}°C air with ${suffix}`;
 }
 
-function mergeOpenWeatherPayloads(metrics, owWx, owAqi) {
-  const comp = owAqi?.list?.[0]?.components || {};
-  const main = owWx?.main || {};
-  const windMps = owWx?.wind?.speed;
-  const hasOwPm25 = typeof comp.pm2_5 === 'number';
+function mergeOpenWeatherPayloads(metrics, owWx = {}, owAqi = {}) {
+  const comp = owAqi.list?.[0]?.components || {};
+  const main = owWx.main || {};
+  const windMps = owWx.wind?.speed;
   return {
     ...metrics,
     pm25: firstValid(roundOrNull(comp.pm2_5), metrics.pm25),
     pm10: firstValid(roundOrNull(comp.pm10), metrics.pm10),
-    aqi: hasOwPm25 ? pm25ToUsAqi(comp.pm2_5) : metrics.aqi,
+    aqi: typeof comp.pm2_5 === 'number' ? pm25ToUsAqi(comp.pm2_5) : metrics.aqi,
     temperature: firstValid(roundOrNull(main.temp), metrics.temperature),
     humidity: firstValid(roundOrNull(main.humidity), metrics.humidity),
     windSpeed: typeof windMps === 'number' ? Math.round(windMps * 3.6) : metrics.windSpeed,

@@ -1,5 +1,18 @@
 import { Droplets, Gauge, RefreshCw, Thermometer, Wind } from 'lucide-react';
 
+function buildConditionItems(weather, airQuality) {
+  const formatMetric = (val, unit) => (val != null ? `${val}${unit}` : 'N/A');
+  return [
+    { label: 'Temperature', value: formatMetric(weather.temperature, '°C'), icon: Thermometer },
+    { label: 'Wind', value: formatMetric(weather.windSpeed, ' km/h'), icon: Wind },
+    { label: 'Humidity', value: formatMetric(weather.humidity, '%'), icon: Droplets },
+    { label: 'Main pollutant', value: airQuality?.mainPollutant || (airQuality?.pm25 ? 'PM2.5' : 'N/A'), icon: Gauge },
+  ];
+}
+
+/**
+ * Displays live weather dispersion telemetry alongside main pollutant context.
+ */
 export function ConditionsCard({ weather, airQuality, isLoading, error }) {
   if (isLoading) {
     return (
@@ -24,28 +37,7 @@ export function ConditionsCard({ weather, airQuality, isLoading, error }) {
     );
   }
 
-  const items = [
-    {
-      label: 'Temperature',
-      value: weather.temperature != null ? `${weather.temperature}°C` : 'N/A',
-      icon: Thermometer,
-    },
-    {
-      label: 'Wind',
-      value: weather.windSpeed != null ? `${weather.windSpeed} km/h` : 'N/A',
-      icon: Wind,
-    },
-    {
-      label: 'Humidity',
-      value: weather.humidity != null ? `${weather.humidity}%` : 'N/A',
-      icon: Droplets,
-    },
-    {
-      label: 'Main pollutant',
-      value: airQuality?.mainPollutant || (airQuality?.pm25 ? 'PM2.5' : 'N/A'),
-      icon: Gauge,
-    },
-  ];
+  const items = buildConditionItems(weather, airQuality);
 
   return (
     <section className="card" aria-label="Conditions Now">

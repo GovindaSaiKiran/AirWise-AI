@@ -45,15 +45,16 @@ export function CommunityPage() {
   }, [communityReports, selectedTypeFilter]);
 
   const openReportModal = (coords = null) => {
+    const baseZone = selectedZone || {};
+    const lat = coords ? coords.lat : baseZone.lat ?? currentLocation.latitude;
+    const lon = coords ? coords.lng : baseZone.lon ?? currentLocation.longitude;
     setForm({
       typeId: reportTypes[0].id,
-      zoneName: selectedZone?.subtitle || currentLocation.city,
-      locationDetail: coords
-        ? `Pinned spot (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`
-        : '',
+      zoneName: baseZone.subtitle || currentLocation.city,
+      locationDetail: coords ? `Pinned spot (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})` : '',
       note: '',
-      latitude: coords ? coords.lat : selectedZone?.lat ?? currentLocation.latitude,
-      longitude: coords ? coords.lng : selectedZone?.lon ?? currentLocation.longitude,
+      latitude: lat,
+      longitude: lon,
     });
     setFormError('');
     setReportModalOpen(true);

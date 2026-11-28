@@ -49,6 +49,10 @@ function attemptFetch(url, options, timeoutMs) {
   return fetch(url, { ...options, signal: options.signal || AbortSignal.timeout(timeoutMs) });
 }
 
+function shouldRetry(attempt, maxAttempts, signal) {
+  return attempt + 1 < maxAttempts && !signal?.aborted;
+}
+
 /**
  * Executes fetch with an automatic AbortSignal timeout and optional retries for safe idempotent GET calls.
  */
@@ -56,7 +60,7 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 10000, ret
   const maxAttempts = isRetryableGet(options) ? 1 + Math.max(0, retries) : 1;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const canRetry = attempt + 1 < maxAttempts && !options.signal?.aborted;
+    const canRetry = shouldRetry(attempt, maxAttempts, options.signal);
     try {
       const response = await attemptFetch(url, options, timeoutMs);
       if (response.status >= 500 && canRetry) {

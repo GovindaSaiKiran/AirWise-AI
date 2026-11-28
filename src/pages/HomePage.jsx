@@ -9,6 +9,17 @@ import { FamilyPlanCard } from '../components/FamilyPlanCard';
 import { HackCard } from '../components/HackCard';
 import { TransportIcon } from '../components/IconResolver';
 
+function formatFamilySubtitle(memberCount) {
+  if (memberCount === 0) {
+    return 'Add family profiles to generate AI recommendations grounded in live conditions';
+  }
+  const suffix = memberCount > 1 ? 's' : '';
+  return `AI Recommendation · Generated from current conditions for ${memberCount} member${suffix}`;
+}
+
+/**
+ * Primary AirWise overview dashboard combining live AQI, weather, family guidance, hacks, and swaps.
+ */
 export function HomePage() {
   const {
     currentLocation,
@@ -28,6 +39,7 @@ export function HomePage() {
   } = useAirWiseStore();
 
   const featuredHacks = indoorHacks.filter((h) => h.featuredOnHome);
+  const hasFamily = familyMembers.length > 0;
 
   return (
     <div className="page-enter">
@@ -64,15 +76,11 @@ export function HomePage() {
             </h2>
             <p className="section-subtitle" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <Sparkles size={14} color="#0F766E" aria-hidden="true" />
-              <span>
-                {familyMembers.length > 0
-                  ? `AI Recommendation · Generated from current conditions for ${familyMembers.length} member${familyMembers.length > 1 ? 's' : ''}`
-                  : 'Add family profiles to generate AI recommendations grounded in live conditions'}
-              </span>
+              <span>{formatFamilySubtitle(familyMembers.length)}</span>
             </p>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {familyMembers.length > 0 && (
+            {hasFamily && (
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -86,7 +94,7 @@ export function HomePage() {
             )}
             <Link to="/family" className="btn btn-primary" style={{ fontSize: 13 }}>
               <Plus size={14} />
-              <span>{familyMembers.length > 0 ? 'Manage family' : 'Add family member'}</span>
+              <span>{hasFamily ? 'Manage family' : 'Add family member'}</span>
             </Link>
           </div>
         </div>

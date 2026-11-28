@@ -2,8 +2,19 @@ import { useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Circle } from 'lucide-react';
 import { CategoryIcon } from './IconResolver';
 
+function formatProfileSummary(member) {
+  const hasCommute = member.commute && member.commute !== 'None' && member.commute !== 'None (Home office)';
+  const roleDetail = hasCommute ? `Commute: ${member.commute}` : member.occupation;
+  return `Age ${member.age} · ${roleDetail}`;
+}
+
+/**
+ * Household member card showing tailored pollution guidance and adoption toggle.
+ */
 export function FamilyPlanCard({ member, onToggleAdopted }) {
   const [expanded, setExpanded] = useState(false);
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  const StatusIcon = member.adopted ? CheckCircle2 : Circle;
 
   return (
     <article className={`card family-card ${member.adopted ? 'adopted' : ''}`}>
@@ -11,21 +22,13 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
         <div className="family-person">
           <div
             className="family-avatar"
-            style={{
-              backgroundColor: member.avatarBg,
-              color: member.avatarColor,
-            }}
+            style={{ backgroundColor: member.avatarBg, color: member.avatarColor }}
           >
             {member.name.slice(0, 1).toUpperCase()}
           </div>
           <div style={{ minWidth: 0 }}>
             <div className="family-name">{member.name}</div>
-            <div className="family-profile-line">
-              Age {member.age} ·{' '}
-              {member.commute && member.commute !== 'None' && member.commute !== 'None (Home office)'
-                ? `Commute: ${member.commute}`
-                : member.occupation}
-            </div>
+            <div className="family-profile-line">{formatProfileSummary(member)}</div>
             {member.outdoorActivity && (
               <div className="family-profile-line">{member.outdoorActivity}</div>
             )}
@@ -59,7 +62,7 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
           aria-expanded={expanded}
         >
           <span>{expanded ? 'Hide reasoning' : 'Why this helps'}</span>
-          {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+          <Chevron size={14} aria-hidden="true" />
         </button>
 
         <button
@@ -68,7 +71,7 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
           aria-pressed={Boolean(member.adopted)}
           className={`status-pill-btn ${member.adopted ? 'active-good' : ''}`}
         >
-          {member.adopted ? <CheckCircle2 size={14} aria-hidden="true" /> : <Circle size={14} aria-hidden="true" />}
+          <StatusIcon size={14} aria-hidden="true" />
           <span>{member.adopted ? 'Planned today' : 'Mark planned'}</span>
         </button>
       </div>

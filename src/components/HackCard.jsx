@@ -2,8 +2,29 @@ import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import { HackIcon } from './IconResolver';
 
+function HackDetailsDrawer({ whyItHelps, steps }) {
+  return (
+    <div className="expand-drawer" style={{ marginTop: 12 }}>
+      <div>
+        <strong>Why it helps:</strong> {whyItHelps}
+      </div>
+      {steps.length > 0 && (
+        <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
+          {steps.map((step) => (
+            <li key={step} style={{ marginBottom: 2 }}>
+              {step}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle = true }) {
   const [expanded, setExpanded] = useState(false);
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+  const steps = hack.actionSteps || [];
 
   return (
     <article className="card hack-card">
@@ -31,22 +52,7 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
           </div>
         </div>
 
-        {expanded && (
-          <div className="expand-drawer" style={{ marginTop: 12 }}>
-            <div>
-              <strong>Why it helps:</strong> {hack.whyItHelps}
-            </div>
-            {hack.actionSteps && hack.actionSteps.length > 0 && (
-              <ul style={{ margin: '4px 0 0 16px', padding: 0 }}>
-                {hack.actionSteps.map((step) => (
-                  <li key={step} style={{ marginBottom: 2 }}>
-                    {step}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {expanded && <HackDetailsDrawer whyItHelps={hack.whyItHelps} steps={steps} />}
       </div>
 
       <div className="family-card-actions">
@@ -59,7 +65,7 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
             aria-expanded={expanded}
           >
             <span>{expanded ? 'Less info' : 'Why it helps'}</span>
-            {expanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            <Chevron size={14} aria-hidden="true" />
           </button>
         ) : (
           <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>{hack.category}</span>
