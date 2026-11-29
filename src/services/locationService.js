@@ -1,8 +1,10 @@
 import { requestJson } from './api';
 
 /**
- * Location Service
- * Provides forward geocoding search and browser Geolocation resolution.
+ * Searches forward geocoding matches for a city, neighborhood, or postal query.
+ * @param {string} query - User location query string.
+ * @param {AbortSignal} [signal] - Optional cancellation signal.
+ * @returns {Promise<Array<{ id: string, city: string, region: string, formatted: string, latitude: number, longitude: number, result_type: string }>>} Matching location results.
  */
 export async function searchLocations(query, signal) {
   const trimmed = (query || '').trim();
@@ -20,6 +22,12 @@ export async function searchLocations(query, signal) {
   }));
 }
 
+/**
+ * Reverse-geocodes coordinates into a human-readable city and region summary.
+ * @param {number} latitude - Geographic latitude.
+ * @param {number} longitude - Geographic longitude.
+ * @returns {Promise<{ city?: string, region?: string }>} Resolved location metadata.
+ */
 export async function reverseGeocodeCoordinates(latitude, longitude) {
   const query = new URLSearchParams({
     lat: String(latitude),
@@ -29,6 +37,10 @@ export async function reverseGeocodeCoordinates(latitude, longitude) {
   return requestJson(`/api/reverse-geocode?${query.toString()}`);
 }
 
+/**
+ * Requests current GPS coordinates via the browser Geolocation API.
+ * @returns {Promise<{ latitude: number, longitude: number }>} Current device coordinates.
+ */
 export function getBrowserCoordinates() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) {

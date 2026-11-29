@@ -2,7 +2,15 @@
  * Core API client with timeout protection, standard error handling, and response normalization.
  */
 
+/**
+ * Structured error returned when an AirWise backend request fails or times out.
+ */
 export class ApiError extends Error {
+  /**
+   * @param {string} message - Human-readable error message.
+   * @param {number} [status=500] - HTTP status code associated with the failure.
+   * @param {object | null} [details=null] - Optional structured error payload from upstream.
+   */
   constructor(message, status = 500, details = null) {
     super(message);
     this.name = 'ApiError';

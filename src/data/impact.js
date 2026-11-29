@@ -3,6 +3,10 @@
  * Qualitative environmental and health metrics evaluated on real-world travel and indoor choices.
  */
 
+/**
+ * Default household commute swap preview displayed on the Home dashboard.
+ * @type {{ routine: object, alternative: object, outcomes: string[], disclaimer: string }}
+ */
 export const homeImpactComparison = {
   routine: {
     label: 'Standard routine',
@@ -23,6 +27,10 @@ export const homeImpactComparison = {
   disclaimer: 'Based on replacing open-road solo travel with high-capacity transit.',
 };
 
+/**
+ * Filterable category labels for the Household Impact page.
+ * @type {string[]}
+ */
 export const impactCategories = [
   'All',
   'Travel choices',
@@ -31,6 +39,10 @@ export const impactCategories = [
   'Daily habits',
 ];
 
+/**
+ * Catalog of qualitative lower-emission and lower-exposure household routine swaps.
+ * @type {Array<{ id: string, category: string, fromLabel: string, toLabel: string, title: string, description: string, badges: string[], whyItMatters: string }>}
+ */
 export const initialImpactActions = [
   {
     id: 'imp-bike-bus',

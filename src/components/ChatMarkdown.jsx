@@ -6,12 +6,14 @@ import { memo } from 'react';
  * safe http(s) links ([label](url)), and paragraphs without raw HTML injection.
  */
 
-function isSafeHttpUrl(rawUrl) {
+function normalizeSafeHttpUrl(rawUrl) {
   try {
-    const parsed = new URL(rawUrl);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    const trimmed = String(rawUrl || '').trim();
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return trimmed === parsed.origin ? parsed.origin : parsed.href;
   } catch (_err) {
-    return false;
+    return null;
   }
 }
 
@@ -25,11 +27,12 @@ function renderInlineFormatting(text) {
     const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
     if (linkMatch) {
       const [, label, href] = linkMatch;
-      if (isSafeHttpUrl(href)) {
+      const safeHref = normalizeSafeHttpUrl(href);
+      if (safeHref) {
         return (
           <a
             key={idx}
-            href={href}
+            href={safeHref}
             target="_blank"
             rel="noopener noreferrer"
             className="text-link-accent"
@@ -45,9 +48,7 @@ function renderInlineFormatting(text) {
   });
 }
 
-function ChatMarkdownView({ content }) {
-  if (!content) return null;
-
+function parseMarkdownBlocks(content) {
   const lines = String(content).split(/\r?\n/);
   const blocks = [];
   let listItems = [];
@@ -66,12 +67,10 @@ function ChatMarkdownView({ content }) {
       continue;
     }
 
-    if (/^#{1,3}\s+/.test(line)) {
+    const headingMatch = line.match(/^(#{1,3})\s+(.+)$/);
+    if (headingMatch) {
       flushList();
-      blocks.push({
-        type: 'heading',
-        text: line.replace(/^#{1,3}\s+/, ''),
-      });
+      blocks.push({ type: 'heading', level: headingMatch[1].length, text: headingMatch[2] });
     } else if (/^[-*•]\s+/.test(line)) {
       listItems.push(line.replace(/^[-*•]\s+/, ''));
     } else {
@@ -80,15 +79,25 @@ function ChatMarkdownView({ content }) {
     }
   }
   flushList();
+  return blocks;
+}
+
+function ChatMarkdownView({ content }) {
+  if (!content) return null;
+
+  const blocks = parseMarkdownBlocks(content);
+  const headingLevels = blocks.filter((b) => b.type === 'heading').map((b) => b.level);
+  const baseHeadingLevel = headingLevels.length > 0 ? Math.min(...headingLevels) : 3;
 
   return (
     <div className="ai-markdown">
       {blocks.map((block, idx) => {
         if (block.type === 'heading') {
+          const HeadingTag = block.level > baseHeadingLevel ? 'h4' : 'h3';
           return (
-            <h4 key={idx} className="ai-md-heading">
+            <HeadingTag key={idx} className="ai-md-heading">
               {renderInlineFormatting(block.text)}
-            </h4>
+            </HeadingTag>
           );
         }
         if (block.type === 'list') {

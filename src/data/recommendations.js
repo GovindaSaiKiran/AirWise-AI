@@ -3,6 +3,10 @@
  * Science-backed, low-cost household practices for urban smog days.
  */
 
+/**
+ * Filterable category labels for the Indoor Air Quality Hacks catalog.
+ * @type {string[]}
+ */
 export const hackCategories = [
   'All',
   'Ventilation',
@@ -14,6 +18,10 @@ export const hackCategories = [
   'Low-cost solutions',
 ];
 
+/**
+ * Static library of low-cost indoor air quality management habits.
+ * @type {Array<{ id: string, title: string, shortExplanation: string, category: string, secondaryCategories: string[], costLabel: string, costTier: string, iconKey: string, featuredOnHome: boolean, whyItHelps: string, actionSteps: string[] }>}
+ */
 export const initialIndoorHacks = [
   {
     id: 'hack-windows',

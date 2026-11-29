@@ -1,46 +1,50 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Search } from 'lucide-react';
 import { hackCategories } from '../data/recommendations';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
 import { HackCard } from '../components/HackCard';
 
+function matchesHackFilter(hack, selectedCategory, normalizedQuery) {
+  const matchesCategory =
+    selectedCategory === 'All' ||
+    hack.category === selectedCategory ||
+    hack.secondaryCategories?.includes(selectedCategory);
+  if (!matchesCategory) return false;
+  if (!normalizedQuery) return true;
+  return (
+    hack.title.toLowerCase().includes(normalizedQuery) ||
+    hack.shortExplanation.toLowerCase().includes(normalizedQuery) ||
+    hack.whyItHelps.toLowerCase().includes(normalizedQuery)
+  );
+}
+
 /**
  * Searchable indoor air quality habits catalog filtered by category and active status.
+ * @returns {import('react').ReactElement} Indoor air quality hacks view.
  */
 export function IndoorHacksPage() {
   const { indoorHacks, appliedHackIds, toggleHackApplied } = useAirWiseStore();
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredHacks = indoorHacks.filter((hack) => {
-    const matchesCategory =
-      selectedCategory === 'All' ||
-      hack.category === selectedCategory ||
-      hack.secondaryCategories?.includes(selectedCategory);
-
+  const filteredHacks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const matchesSearch =
-      !q ||
-      hack.title.toLowerCase().includes(q) ||
-      hack.shortExplanation.toLowerCase().includes(q) ||
-      hack.whyItHelps.toLowerCase().includes(q);
-
-    return matchesCategory && matchesSearch;
-  });
+    return indoorHacks.filter((hack) => matchesHackFilter(hack, selectedCategory, q));
+  }, [indoorHacks, selectedCategory, searchQuery]);
 
   const progressPct = Math.round((appliedHackIds.length / Math.max(1, indoorHacks.length)) * 100);
 
   return (
     <div className="page-enter">
       <div className="card hacks-toolbar">
-        <div className="flex-row-center gap-12" style={{ flex: '1 1 280px' }}>
+        <div className="flex-row-center gap-12 hacks-progress-group">
           <span className="summary-icon-good" aria-hidden="true">
             <CheckCircle2 size={20} />
           </span>
           <div className="flex-1-min">
-            <div className="card-title-md">
+            <h2 className="card-title-md">
               {appliedHackIds.length} of {indoorHacks.length} indoor habits active today
-            </div>
+            </h2>
             <div className="text-secondary-md">
               Most steps cost ₹0 and lower indoor dust recirculation during smog peaks.
             </div>

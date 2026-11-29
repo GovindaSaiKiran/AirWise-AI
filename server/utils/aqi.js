@@ -1,26 +1,40 @@
-import { DAILY_TIME_SLOTS } from './timelineSlots.js';
+import { DAILY_TIME_SLOTS, describeSlotGuidance } from './timelineSlots.js';
 
 /**
  * Deterministic environmental parsing, US-EPA AQI math, and dynamic timeline computation.
+ * @module server/utils/aqi
  */
 
+function parseCoordValue(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : null;
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    return Number.isFinite(num) ? num : null;
+  }
+  return null;
+}
+
 /**
- * Validates raw latitude/longitude inputs and returns numeric coordinates or null.
- * @param {unknown} rawLat
- * @param {unknown} rawLon
- * @returns {{ lat: number, lon: number } | null}
+ * Validates raw latitude/longitude inputs, rejecting whitespace, booleans, arrays, NaN, and Infinity.
+ * @param {unknown} rawLat - Raw latitude input.
+ * @param {unknown} rawLon - Raw longitude input.
+ * @returns {{ lat: number, lon: number } | null} Validated WGS84 coordinates or null.
  */
 export function parseCoordinates(rawLat, rawLon) {
-  if ([rawLat, rawLon].some((v) => v == null || v === '')) return null;
-  const lat = Number(rawLat);
-  const lon = Number(rawLon);
+  const lat = parseCoordValue(rawLat);
+  const lon = parseCoordValue(rawLon);
+  if (lat === null || lon === null) return null;
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
 /**
  * Converts fine particulate concentration (ug/m^3) to standard US EPA AQI score.
- * @param {number} pm25
- * @returns {number}
+ * @param {number} pm25 - Fine particulate concentration in ug/m^3.
+ * @returns {number} Integer US AQI score capped at 500.
  */
 export function pm25ToUsAqi(pm25) {
   const c = Math.max(0, Number(pm25) || 0);
@@ -42,8 +56,8 @@ export function pm25ToUsAqi(pm25) {
 
 /**
  * Maps numeric US AQI into human-readable health status and guidance summary.
- * @param {number} aqi
- * @returns {{ status: string, summary: string }}
+ * @param {number} aqi - Numeric US AQI score.
+ * @returns {{ status: string, summary: string }} Classification label and plain-language advice.
  */
 export function classifyAqi(aqi) {
   if (aqi <= 50) {
@@ -86,42 +100,92 @@ function formatHourRange(startHour) {
   return `${fmt(startHour)} – ${fmt(startHour + 3)}`;
 }
 
+function parseIsoHour(timeStr, fallbackIndex) {
+  const match = typeof timeStr === 'string' ? /T(\d{2}):/.exec(timeStr) : null;
+  return match ? Number(match[1]) : fallbackIndex % 24;
+}
+
+function parseIsoDayKey(timeStr) {
+  const match = typeof timeStr === 'string' ? /^(\d{4}-\d{2}-\d{2})/.exec(timeStr) : null;
+  return match ? match[1] : null;
+}
+
+function isUpcomingWindow(startTime, refMs) {
+  const startMs = typeof startTime === 'string' && startTime ? Date.parse(startTime) : NaN;
+  return Number.isFinite(startMs) && startMs + 90 * 60_000 >= refMs;
+}
+
+function collectDaytimeCandidates(hourlyTimes, hourlyAqi, refMs) {
+  const limit = Math.min(hourlyTimes.length, hourlyAqi.length) - 2;
+  const all = [];
+  const upcoming = [];
+
+  for (let i = 0; i < limit; i++) {
+    const hour = parseIsoHour(hourlyTimes[i], i);
+    if (hour < 9 || hour > 15) continue;
+
+    const slice = hourlyAqi.slice(i, i + 3).filter((v) => typeof v === 'number' && Number.isFinite(v));
+    if (slice.length !== 3) continue;
+
+    const avg = slice.reduce((a, b) => a + b, 0) / 3;
+    const candidate = { hour, avg, dayKey: parseIsoDayKey(hourlyTimes[i]) };
+    all.push(candidate);
+    if (isUpcomingWindow(hourlyTimes[i], refMs)) {
+      upcoming.push(candidate);
+    }
+  }
+
+  return upcoming.length > 0 ? upcoming : all;
+}
+
+function pickBestCandidate(candidates) {
+  let best = null;
+  for (const item of candidates) {
+    if (!best || item.avg < best.avg) {
+      best = item;
+    }
+  }
+  return best;
+}
+
+function buildBestWindowHeadline(roundedAvg, isTomorrow) {
+  const horizon = isTomorrow ? 'tomorrow' : 'today';
+  if (roundedAvg <= 50) {
+    return `Cleanest outdoor window ${horizon} (avg ~${roundedAvg} US AQI).`;
+  }
+  const daySuffix = isTomorrow ? 'tomorrow ' : '';
+  return `Relatively better air quality ${daySuffix}during this window (avg ~${roundedAvg} US AQI).`;
+}
+
+function resolveReferenceMs(referenceTime) {
+  const parsed = typeof referenceTime === 'string' ? Date.parse(referenceTime) : NaN;
+  return Number.isFinite(parsed) ? parsed : Date.now();
+}
+
 /**
- * Finds the 3-hour daytime window with lowest forecast hourly US AQI.
- * @param {string[]} hourlyTimes
- * @param {Array<number | null>} hourlyAqi
- * @returns {object | null}
+ * Finds the lowest-AQI 3-hour daytime window from hourly forecasts, prioritizing upcoming hours
+ * while falling back to the day's best daytime window when all provided timestamps are historical.
+ * @param {string[]} hourlyTimes - ISO timestamp strings aligned with `hourlyAqi`.
+ * @param {Array<number | null>} hourlyAqi - Hourly US AQI forecast values.
+ * @param {string | null} [referenceTime=null] - Optional local ISO timestamp for current city time.
+ * @returns {object | null} Best window summary object or null when insufficient data exists.
  */
-export function computeBestWindow(hourlyTimes, hourlyAqi) {
+export function computeBestWindow(hourlyTimes, hourlyAqi, referenceTime = null) {
   if (!Array.isArray(hourlyTimes) || !Array.isArray(hourlyAqi) || hourlyAqi.length < 18) {
     return null;
   }
 
-  let bestStart = null;
-  let bestAvg = Infinity;
+  const candidates = collectDaytimeCandidates(hourlyTimes, hourlyAqi, resolveReferenceMs(referenceTime));
+  const best = pickBestCandidate(candidates);
+  if (!best) return null;
 
-  for (let h = 9; h <= 15; h++) {
-    const slice = hourlyAqi.slice(h, h + 3).filter((v) => typeof v === 'number' && Number.isFinite(v));
-    if (slice.length === 3) {
-      const avg = slice.reduce((a, b) => a + b, 0) / 3;
-      if (avg < bestAvg) {
-        bestAvg = avg;
-        bestStart = h;
-      }
-    }
-  }
+  const refDayKey = parseIsoDayKey(referenceTime);
+  const isTomorrow = Boolean(best.dayKey && refDayKey && best.dayKey > refDayKey);
+  const roundedAvg = Math.round(best.avg);
 
-  if (bestStart === null) {
-    return null;
-  }
-
-  const roundedAvg = Math.round(bestAvg);
   return {
-    timeRange: formatHourRange(bestStart),
-    headline:
-      roundedAvg <= 50
-        ? `Cleanest outdoor window today (avg ~${roundedAvg} US AQI).`
-        : `Relatively better air quality during this window (avg ~${roundedAvg} US AQI).`,
+    timeRange: formatHourRange(best.hour),
+    headline: buildBestWindowHeadline(roundedAvg, isTomorrow),
     why: 'Forecast hourly particulates dip lowest during these hours as daytime warming improves air mixing.',
     suggestedUses:
       roundedAvg <= 100
@@ -130,93 +194,12 @@ export function computeBestWindow(hourlyTimes, hourlyAqi) {
   };
 }
 
-function formatWindContext(windSpeed) {
-  if (typeof windSpeed !== 'number') return 'Dispersion reflects local forecast mixing.';
-  return windSpeed <= 8
-    ? `Light surface wind (${windSpeed} km/h) slows horizontal dispersion.`
-    : `Steady breeze (${windSpeed} km/h) aids surface air movement.`;
-}
-
-function buildMiddayAction(isMidday) {
-  return isMidday
-    ? 'Great window for outdoor exercise, walking, and opening windows for fresh air.'
-    : 'Proceed with regular outdoor walks, cycling, or airing rooms comfortably.';
-}
-
-function describeModerateSlot(slot, avg, windContext, bestRange) {
-  const isMidday = slot.id === 'slot-midday-window';
-  if (avg <= 100) {
-    return {
-      level: isMidday ? 'better' : 'moderate',
-      badgeLabel: isMidday ? 'Good window' : 'Moderate',
-      headline: isMidday
-        ? 'Favorable daytime window for outdoor plans.'
-        : 'General outdoor plans are okay; sensitive groups should pace exertion.',
-      whatIsHappening: `Particulate levels are moderate (~${avg} US AQI). ${windContext}`,
-      whatToDo: slot.moderateAction,
-      why: 'Moderate pollution primarily affects asthma-prone individuals or prolonged heavy roadside exertion.',
-      impact: 'Balances normal routines with lower roadside dust inhalation.',
-    };
-  }
-  return {
-    level: isMidday ? 'better' : 'moderate',
-    badgeLabel: isMidday ? 'Better window' : 'Sensitive Groups',
-    headline: isMidday
-      ? `Relative daytime dip (~${avg} AQI) — best window for brief errands.`
-      : 'Shorten heavy outdoor exercise and roadside travel.',
-    whatIsHappening: `Elevated fine particulates (~${avg} US AQI) during this period. ${windContext}`,
-    whatToDo: slot.elevatedAction(bestRange),
-    why: 'Seniors, children, and cyclists inhale higher particle loads near congested streets.',
-    impact: 'Reduces peak particulate exposure without halting essential schedules.',
-  };
-}
-
-function describeSlotGuidance(slot, avg, bestRange, windSpeed) {
-  const windContext = formatWindContext(windSpeed);
-  if (avg === null) {
-    return {
-      level: 'moderate',
-      badgeLabel: 'Forecast monitoring',
-      headline: slot.fallbackHeadline,
-      whatIsHappening: `Hourly forecast readings are temporarily unavailable. ${windContext}`,
-      whatToDo: slot.moderateAction,
-      why: 'Adjust outdoor duration based on visible haze and roadside traffic density.',
-      impact: 'Helps keep household exposure predictable while telemetry updates.',
-    };
-  }
-  if (avg <= 50) {
-    return {
-      level: 'better',
-      badgeLabel: 'Clean air',
-      headline: 'Normal outdoor routines and ventilation are comfortable.',
-      whatIsHappening: `Forecast particulates stay low (~${avg} US AQI). ${windContext}`,
-      whatToDo: buildMiddayAction(slot.id === 'slot-midday-window'),
-      why: 'Low fine-particulate levels minimize respiratory strain even during active breathing.',
-      impact: 'Supports healthy outdoor activity and natural indoor air exchange.',
-    };
-  }
-  if (avg <= 150) return describeModerateSlot(slot, avg, windContext, bestRange);
-
-  const isEveningRise = slot.id === 'slot-evening-rise';
-  return {
-    level: isEveningRise ? 'increasing' : 'high',
-    badgeLabel: isEveningRise ? 'Increasing pollution' : 'High pollution',
-    headline: isEveningRise
-      ? 'Close street-facing windows as evening smog builds.'
-      : 'Keep outdoor exposure low during heavy pollution.',
-    whatIsHappening: `High particulate concentration (~${avg} US AQI) near breathing height. ${windContext}`,
-    whatToDo: slot.highAction(bestRange),
-    why: 'Vigorous breathing outdoors or unsealed windows rapidly elevates indoor and lung PM2.5.',
-    impact: 'Protects vulnerable family members and preserves calmer indoor air.',
-  };
-}
-
 /**
  * Generates an hour-by-hour guidance timeline from hourly AQI forecasts and wind speed.
- * @param {Array<number | null>} hourlyAqi
- * @param {string | null} bestRange
- * @param {number | null} [windSpeed]
- * @returns {object[]}
+ * @param {Array<number | null>} hourlyAqi - Hourly US AQI values indexed from local midnight.
+ * @param {string | null} bestRange - Recommended optimal window string to reference in elevated slots.
+ * @param {number | null} [windSpeed=null] - Surface wind speed in km/h.
+ * @returns {object[]} Five structured daily time-slot guidance entries.
  */
 export function buildDailyTimeline(hourlyAqi, bestRange, windSpeed = null) {
   return DAILY_TIME_SLOTS.map((slot) => {

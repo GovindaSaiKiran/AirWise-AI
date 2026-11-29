@@ -1,8 +1,8 @@
 import { Info, MapPin, RefreshCw } from 'lucide-react';
-import { getAqiBarPercentage, getAqiMeta } from '../utils/aqiHelpers';
+import { formatMainPollutant, getAqiBarPercentage, getAqiMeta } from '../utils/aqiHelpers';
 import { ErrorState, LoadingState } from './StatusState';
 
-const SCALE_SEGMENTS = ['#22C55E', '#EAB308', '#F97316', '#EF4444', '#9333EA'];
+const SCALE_SEGMENTS = ['good', 'moderate', 'elevated', 'unhealthy', 'severe'];
 const SCALE_TICKS = ['0 Good', '50', '100', '150', '200', '300+'];
 
 function AqiFallbackCard({ badgeClass, badgeText, children }) {
@@ -17,7 +17,7 @@ function AqiFallbackCard({ badgeClass, badgeText, children }) {
   );
 }
 
-function AqiHeaderBar({ location, meta, timestamp, onRefresh }) {
+function AqiHeaderBar({ location, timestamp, onRefresh }) {
   return (
     <div className="aqi-card-top">
       <div>
@@ -33,11 +33,8 @@ function AqiHeaderBar({ location, meta, timestamp, onRefresh }) {
       </div>
 
       <div className="aqi-meta-row">
-        <span
-          className="badge"
-          style={{ backgroundColor: meta.bg, color: meta.text, border: `1px solid ${meta.border}` }}
-        >
-          <span className="live-dot" />
+        <span className="badge badge-aqi-tone">
+          <span className="live-dot" aria-hidden="true" />
           <span>Live</span>
         </span>
         <span className="text-muted-sm">{timestamp}</span>
@@ -61,12 +58,12 @@ function AqiScaleBar({ markerLeft }) {
   return (
     <div className="aqi-scale-wrapper">
       <div className="aqi-scale-track" aria-hidden="true">
-        {SCALE_SEGMENTS.map((bg) => (
-          <div key={bg} className="aqi-scale-seg" style={{ backgroundColor: bg }} />
+        {SCALE_SEGMENTS.map((seg) => (
+          <div key={seg} className={`aqi-scale-seg aqi-seg-${seg}`} />
         ))}
         <div className="aqi-scale-marker" style={{ left: `${markerLeft}%` }} />
       </div>
-      <div className="aqi-scale-labels">
+      <div className="aqi-scale-labels" aria-hidden="true">
         {SCALE_TICKS.map((label) => (
           <span key={label}>{label}</span>
         ))}
@@ -77,7 +74,8 @@ function AqiScaleBar({ markerLeft }) {
 
 /**
  * Primary live US AQI overview card with scale indicator and dispersion summary.
- * @param {{ airQuality: object | null, location?: object, isLoading: boolean, error: string, onRefresh?: () => void }} props
+ * @param {{ airQuality: object | null, location?: object, isLoading: boolean, error: string, onRefresh?: () => void }} props - Overview card props.
+ * @returns {import('react').ReactElement} AQI overview card.
  */
 export function AqiOverviewCard({ airQuality, location = {}, isLoading, error, onRefresh }) {
   if (isLoading) {
@@ -100,29 +98,18 @@ export function AqiOverviewCard({ airQuality, location = {}, isLoading, error, o
 
   const meta = getAqiMeta(airQuality.aqi);
   const markerLeft = getAqiBarPercentage(airQuality.aqi);
-  const mainPollutant = airQuality.mainPollutant || (airQuality.pm25 ? 'PM2.5' : 'N/A');
+  const mainPollutant = formatMainPollutant(airQuality);
 
   return (
-    <section className="card aqi-card" aria-label="Today's Air Quality">
-      <AqiHeaderBar
-        location={location}
-        meta={meta}
-        timestamp={airQuality.timestamp}
-        onRefresh={onRefresh}
-      />
+    <section className={`card aqi-card aqi-tone-${meta.tone}`} aria-label="Today's Air Quality">
+      <AqiHeaderBar location={location} timestamp={airQuality.timestamp} onRefresh={onRefresh} />
 
       <div className="aqi-main-row">
         <div className="aqi-number-group">
-          <div className="aqi-value" style={{ color: meta.color }}>
-            {airQuality.aqi}
-          </div>
+          <div className="aqi-value">{airQuality.aqi}</div>
           <div className="aqi-status-stack">
-            <span className="aqi-status-label" style={{ color: meta.text }}>
-              {airQuality.category}
-            </span>
-            <span className="text-secondary-sm" style={{ color: 'var(--text-muted)' }}>
-              {airQuality.aqiScale}
-            </span>
+            <span className="aqi-status-label">{airQuality.category}</span>
+            <span className="text-muted-sm">{airQuality.aqiScale}</span>
           </div>
         </div>
         <div className="aqi-pollutant-pill">
@@ -133,13 +120,10 @@ export function AqiOverviewCard({ airQuality, location = {}, isLoading, error, o
 
       <AqiScaleBar markerLeft={markerLeft} />
 
-      <div
-        className="aqi-explanation"
-        style={{ backgroundColor: meta.bg, borderColor: meta.border, color: meta.text }}
-      >
+      <div className="aqi-explanation">
         <div>{airQuality.summary}</div>
         {airQuality.sourceNote && (
-          <div className="flex-row-center gap-5 mt-6 text-muted-xs" style={{ color: 'inherit', opacity: 0.85 }}>
+          <div className="flex-row-center gap-5 mt-6 text-xs-inherit aqi-source-note">
             <Info size={12} aria-hidden="true" />
             <span>{airQuality.sourceNote}</span>
           </div>

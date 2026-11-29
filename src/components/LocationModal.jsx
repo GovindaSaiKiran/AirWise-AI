@@ -1,9 +1,16 @@
 import { Compass, MapPin, RefreshCw, Search } from 'lucide-react';
 import { Modal } from './Modal';
 
+function getResultsAnnouncement(searchingCity, count) {
+  if (searchingCity) return 'Searching locations…';
+  if (count === 0) return '';
+  return `${count} matching location${count === 1 ? '' : 's'} found.`;
+}
+
 /**
  * Accessible modal for searching cities or triggering browser GPS geolocation.
- * @param {object} props
+ * @param {object} props - LocationModal component props.
+ * @returns {import('react').ReactElement} Location picker modal.
  */
 export function LocationModal({
   isOpen,
@@ -18,6 +25,8 @@ export function LocationModal({
   searchError,
   cityResults,
 }) {
+  const announcement = getResultsAnnouncement(searchingCity, cityResults.length);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -28,7 +37,6 @@ export function LocationModal({
       <button
         type="button"
         className="btn btn-secondary w-full mb-14"
-        style={{ justifyContent: 'center' }}
         onClick={onUseBrowserLocation}
         disabled={geolocating}
       >
@@ -61,8 +69,12 @@ export function LocationModal({
         </button>
       </form>
 
+      <div className="sr-only" aria-live="polite">
+        {announcement}
+      </div>
+
       {searchError && (
-        <div role="alert" className="form-error-msg mb-12" style={{ fontWeight: 500 }}>
+        <div role="alert" className="form-error-msg fw-500 mb-12">
           {searchError}
         </div>
       )}
@@ -70,22 +82,23 @@ export function LocationModal({
       {cityResults.length > 0 && (
         <div className="mb-14">
           <div className="family-meta-label mb-6">MATCHING LOCATIONS</div>
-          <div className="location-results-list">
+          <ul className="location-results-list" aria-label="Matching locations">
             {cityResults.map((r, i) => (
-              <button
-                key={r.id || `${r.latitude}-${r.longitude}-${i}`}
-                type="button"
-                onClick={() => onPickLocation(r)}
-                className="location-result-btn"
-              >
-                <div>
-                  <div className="notif-title">{r.city}</div>
-                  <div className="text-muted-sm">{r.formatted}</div>
-                </div>
-                <MapPin size={15} color="var(--brand-primary)" aria-hidden="true" />
-              </button>
+              <li key={r.id || `${r.latitude}-${r.longitude}-${i}`}>
+                <button
+                  type="button"
+                  onClick={() => onPickLocation(r)}
+                  className="location-result-btn w-full"
+                >
+                  <div>
+                    <div className="notif-title">{r.city}</div>
+                    <div className="text-muted-sm">{r.formatted}</div>
+                  </div>
+                  <MapPin size={15} color="var(--brand-primary)" aria-hidden="true" />
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
     </Modal>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Circle } from 'lucide-react';
+import { getMemberInitial } from '../data/family';
 import { CategoryIcon } from './IconResolver';
 
 function formatProfileSummary(member) {
@@ -8,9 +9,17 @@ function formatProfileSummary(member) {
   return `Age ${member.age} · ${roleDetail}`;
 }
 
+function getAvatarStyle(member) {
+  return {
+    backgroundColor: member.avatarBg || '#CCFBF1',
+    color: member.avatarColor || '#0F766E',
+  };
+}
+
 /**
  * Household member card showing tailored pollution guidance and adoption toggle.
- * @param {{ member: object, onToggleAdopted: (id: string) => void }} props
+ * @param {{ member: object, onToggleAdopted: (id: string) => void }} props - Plan card props.
+ * @returns {import('react').ReactElement} Family plan card.
  */
 export function FamilyPlanCard({ member, onToggleAdopted }) {
   const [expanded, setExpanded] = useState(false);
@@ -21,11 +30,8 @@ export function FamilyPlanCard({ member, onToggleAdopted }) {
     <article className={`card family-card ${member.adopted ? 'adopted' : ''}`}>
       <div className="family-card-head">
         <div className="family-person">
-          <div
-            className="family-avatar"
-            style={{ backgroundColor: member.avatarBg, color: member.avatarColor }}
-          >
-            {member.name.slice(0, 1).toUpperCase()}
+          <div className="family-avatar" style={getAvatarStyle(member)}>
+            {getMemberInitial(member.name)}
           </div>
           <div className="min-w-0">
             <div className="family-name">{member.name}</div>

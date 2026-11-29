@@ -12,9 +12,9 @@ const SUGGESTION_CARDS = [
 ];
 
 function getStatusIndicator(isAiAvailable) {
-  if (isAiAvailable === null) return { label: 'Checking', color: '#56635D' };
-  if (isAiAvailable) return { label: 'Ready', color: '#15803D' };
-  return { label: 'Unavailable', color: '#DC2626' };
+  if (isAiAvailable === null) return { label: 'Checking', tone: 'checking' };
+  if (isAiAvailable) return { label: 'Ready', tone: 'ready' };
+  return { label: 'Unavailable', tone: 'unavailable' };
 }
 
 function AiEmptySuggestions({ onSelect, disabled }) {
@@ -53,7 +53,7 @@ function ChatMessageItem({ msg, isThinking, onRetry }) {
   if (msg.isError) {
     return (
       <div className="chat-card-ai chat-card-error" role="alert">
-        <div className="flex-row-center gap-8 form-error-msg" style={{ fontSize: 13.5 }}>
+        <div className="flex-row-center gap-8 form-error-msg ai-error-title">
           <AlertCircle size={16} aria-hidden="true" />
           <span>Assistant unavailable</span>
         </div>
@@ -61,8 +61,7 @@ function ChatMessageItem({ msg, isThinking, onRetry }) {
         {msg.retryText && (
           <button
             type="button"
-            className="btn btn-secondary btn-retry-compact"
-            style={{ alignSelf: 'flex-start' }}
+            className="btn btn-secondary btn-retry-compact self-start"
             onClick={() => onRetry(msg.retryText, { isRetry: true })}
             disabled={isThinking}
           >
@@ -89,8 +88,8 @@ function AiPanelHeader({ status, showClear, onClear, onClose }) {
             <Sparkles size={15} />
           </span>
           <h2 className="assistant-title">AirWise AI</h2>
-          <span className="ai-status-pill" style={{ color: status.color }} aria-live="polite">
-            <span className="live-dot" style={{ backgroundColor: status.color }} aria-hidden="true" />
+          <span className={`ai-status-pill ai-status-${status.tone}`} aria-live="polite">
+            <span className="live-dot" aria-hidden="true" />
             <span>{status.label}</span>
           </span>
         </div>
@@ -119,7 +118,8 @@ function AiPanelHeader({ status, showClear, onClear, onClose }) {
 
 /**
  * Right-hand AirWise AI assistant chat panel with contextual quick prompts and markdown responses.
- * @param {{ isOpen: boolean, onClose: () => void }} props
+ * @param {{ isOpen: boolean, onClose: () => void }} props - Panel visibility and close handler.
+ * @returns {import('react').ReactElement} Assistant drawer landmark.
  */
 export function AiAssistantPanel({ isOpen, onClose }) {
   const {
@@ -150,7 +150,11 @@ export function AiAssistantPanel({ isOpen, onClose }) {
   };
 
   return (
-    <aside className={`assistant-column ${isOpen ? 'open' : ''}`} aria-label="AirWise AI Assistant">
+    <aside
+      id="ai-assistant-panel"
+      className={`assistant-column ${isOpen ? 'open' : ''}`}
+      aria-label="AirWise AI Assistant"
+    >
       <AiPanelHeader
         status={getStatusIndicator(isAiAvailable)}
         showClear={assistantMessages.length > 0}

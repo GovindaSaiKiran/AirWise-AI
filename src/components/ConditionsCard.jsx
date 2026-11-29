@@ -1,4 +1,5 @@
 import { Droplets, Gauge, Thermometer, Wind } from 'lucide-react';
+import { formatMainPollutant } from '../utils/aqiHelpers';
 import { LoadingState } from './StatusState';
 
 function buildConditionItems(weather, airQuality) {
@@ -9,7 +10,7 @@ function buildConditionItems(weather, airQuality) {
     { label: 'Humidity', value: formatMetric(weather.humidity, '%'), icon: Droplets },
     {
       label: 'Main pollutant',
-      value: airQuality?.mainPollutant || (airQuality?.pm25 ? 'PM2.5' : 'N/A'),
+      value: formatMainPollutant(airQuality),
       icon: Gauge,
     },
   ];
@@ -17,7 +18,8 @@ function buildConditionItems(weather, airQuality) {
 
 /**
  * Displays live weather dispersion telemetry alongside main pollutant context.
- * @param {{ weather: object | null, airQuality: object | null, isLoading: boolean, error: string }} props
+ * @param {{ weather: object | null, airQuality: object | null, isLoading: boolean, error: string }} props - Conditions card props.
+ * @returns {import('react').ReactElement} Weather & dispersion telemetry card.
  */
 export function ConditionsCard({ weather, airQuality, isLoading, error }) {
   if (isLoading) {

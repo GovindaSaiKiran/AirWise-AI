@@ -11,9 +11,15 @@
     "preview": "vite preview",
     "start": "node server/index.js",
     "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "audit:contrast": "node scripts/verifyContrast.js",
+    "check": "npm run lint && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "cors": "^2.8.5",

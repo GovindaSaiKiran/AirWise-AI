@@ -4,7 +4,8 @@ import { ReportTypeIcon } from './IconResolver';
 
 /**
  * Community field note card showing report metadata and local confirmation toggle.
- * @param {{ report: object, onConfirm: (id: string) => void }} props
+ * @param {{ report: object, onConfirm: (id: string) => void }} props - Report card props.
+ * @returns {import('react').ReactElement} Community report card.
  */
 export function CommunityReportCard({ report, onConfirm }) {
   const typeMeta = reportTypes.find((t) => t.id === report.typeId) || reportTypes[0];
@@ -14,12 +15,8 @@ export function CommunityReportCard({ report, onConfirm }) {
       <div>
         <div className="flex-row-between gap-10 mb-8">
           <span
-            className="badge"
-            style={{
-              backgroundColor: '#F5F4EE',
-              color: typeMeta.color,
-              border: '1px solid var(--border-subtle)',
-            }}
+            className="badge badge-report-type"
+            style={{ color: typeMeta.badgeColor || typeMeta.color }}
           >
             <ReportTypeIcon typeId={report.typeId} size={14} />
             <span>{report.typeLabel}</span>

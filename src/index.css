@@ -120,6 +120,7 @@ a {
 .brand-block {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 11px;
   padding: 4px 10px 18px;
   border-bottom: 1px solid var(--border-subtle);
@@ -1026,6 +1027,7 @@ a:focus-visible {
   font-weight: 800;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  color: var(--aqi-color);
 }
 
 .aqi-status-stack {
@@ -1038,6 +1040,7 @@ a:focus-visible {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
+  color: var(--aqi-text);
 }
 
 .aqi-pollutant-pill {
@@ -1093,10 +1096,10 @@ a:focus-visible {
 .aqi-explanation {
   padding: 11px 13px;
   border-radius: 10px;
-  background-color: var(--status-unhealthy-bg);
-  border: 1px solid var(--status-unhealthy-border);
+  background-color: var(--aqi-bg, var(--status-unhealthy-bg));
+  border: 1px solid var(--aqi-border, var(--status-unhealthy-border));
   font-size: 13.5px;
-  color: #7f1d1d;
+  color: var(--aqi-text, #7f1d1d);
   font-weight: 500;
 }
 
@@ -1426,6 +1429,7 @@ a:focus-visible {
   width: 10px;
   height: 10px;
   border-radius: 999px;
+  background-color: var(--tl-dot);
   flex-shrink: 0;
   box-shadow: 0 0 0 3px var(--bg-canvas);
   z-index: 1;
@@ -1573,6 +1577,10 @@ a:focus-visible {
   background-color: var(--bg-surface-muted) !important;
 }
 
+.leaflet-control-zoom a:focus-visible {
+  outline-offset: -2px;
+}
+
 .leaflet-control-attribution {
   background-color: rgba(255, 255, 255, 0.85) !important;
   font-size: 10px !important;
@@ -1663,7 +1671,7 @@ a:focus-visible {
   height: 24px;
   border-radius: 999px;
   border: none;
-  background-color: #d6d3cb;
+  background-color: #6b7280;
   position: relative;
   transition: background-color 0.15s ease;
   flex-shrink: 0;
@@ -1767,13 +1775,15 @@ a:focus-visible {
     right: 0;
     width: 360px;
     max-width: 100vw;
+    visibility: hidden;
     transform: translateX(100%);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s ease, visibility 0.2s ease;
     box-shadow: var(--shadow-elevated);
     z-index: 55;
   }
 
   .assistant-column.open {
+    visibility: visible;
     transform: translateX(0);
   }
 
@@ -1796,13 +1806,15 @@ a:focus-visible {
     left: 0;
     top: 0;
     width: 260px;
+    visibility: hidden;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    transition: transform 0.2s ease, visibility 0.2s ease;
     box-shadow: var(--shadow-elevated);
     z-index: 55;
   }
 
   .sidebar.open {
+    visibility: visible;
     transform: translateX(0);
   }
 
@@ -2016,6 +2028,15 @@ a:focus-visible {
   gap: 10px;
 }
 
+.items-start {
+  align-items: flex-start;
+}
+
+.self-start {
+  align-self: flex-start;
+}
+
+.gap-2 { gap: 2px; }
 .gap-4 { gap: 4px; }
 .gap-5 { gap: 5px; }
 .gap-6 { gap: 6px; }
@@ -2096,6 +2117,14 @@ a:focus-visible {
 
 .text-primary-strong {
   color: var(--text-primary);
+}
+
+.fw-500 { font-weight: 500; }
+.fw-600 { font-weight: 600; }
+
+.text-xs-inherit {
+  font-size: 11.5px;
+  color: inherit;
 }
 
 .text-link-accent {
@@ -2184,6 +2213,16 @@ a:focus-visible {
   margin: 0 auto 10px;
 }
 
+.status-state-compact {
+  padding: 16px;
+  font-size: 13px;
+}
+
+.empty-state-desc {
+  max-width: 440px;
+  line-height: 1.45;
+}
+
 .alert-banner-error {
   margin-bottom: 12px;
   padding: 10px 14px;
@@ -2234,16 +2273,6 @@ a:focus-visible {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-}
-
-.icon-chip-soft {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background-color: var(--brand-soft);
-  color: var(--brand-primary);
-  display: grid;
-  place-items: center;
 }
 
 .arrow-chip-soft {
@@ -2359,6 +2388,9 @@ a:focus-visible {
 }
 
 .location-results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2475,3 +2507,139 @@ a:focus-visible {
 .legend-dot-moderate { background-color: #d97706; }
 .legend-dot-unhealthy { background-color: #dc2626; }
 .legend-dot-severe { background-color: #7e22ce; }
+
+.ai-error-title {
+  font-size: 13.5px;
+}
+
+.ai-status-checking { color: #56635d; }
+.ai-status-ready { color: #15803d; }
+.ai-status-unavailable { color: #b91c1c; }
+
+.aqi-tone-good {
+  --aqi-color: #15803d;
+  --aqi-bg: #dcfce7;
+  --aqi-border: #bbf7d0;
+  --aqi-text: #14532d;
+}
+
+.aqi-tone-moderate {
+  --aqi-color: #b45309;
+  --aqi-bg: #fef3c7;
+  --aqi-border: #fde68a;
+  --aqi-text: #78350f;
+}
+
+.aqi-tone-elevated {
+  --aqi-color: #c2410c;
+  --aqi-bg: #ffedd5;
+  --aqi-border: #fed7aa;
+  --aqi-text: #7c2d12;
+}
+
+.aqi-tone-unhealthy {
+  --aqi-color: #dc2626;
+  --aqi-bg: #fee2e2;
+  --aqi-border: #fecaca;
+  --aqi-text: #7f1d1d;
+}
+
+.aqi-tone-severe {
+  --aqi-color: #7e22ce;
+  --aqi-bg: #f3e8ff;
+  --aqi-border: #e9d5ff;
+  --aqi-text: #581c87;
+}
+
+.badge-aqi-tone {
+  background-color: var(--aqi-bg);
+  color: var(--aqi-text);
+  border: 1px solid var(--aqi-border);
+}
+
+.legend-dot-aqi {
+  background-color: var(--aqi-color);
+}
+
+.aqi-source-note {
+  opacity: 0.85;
+}
+
+.aqi-seg-good { background-color: #22c55e; }
+.aqi-seg-moderate { background-color: #eab308; }
+.aqi-seg-elevated { background-color: #f97316; }
+.aqi-seg-unhealthy { background-color: #ef4444; }
+.aqi-seg-severe { background-color: #9333ea; }
+
+.timeline-tone-high {
+  --tl-dot: #dc2626;
+  --tl-bg: #fee2e2;
+  --tl-text: #991b1b;
+  --tl-border: #fecaca;
+}
+
+.timeline-tone-better {
+  --tl-dot: #15803d;
+  --tl-bg: #dcfce7;
+  --tl-text: #166534;
+  --tl-border: #bbf7d0;
+}
+
+.timeline-tone-increasing {
+  --tl-dot: #ea580c;
+  --tl-bg: #ffedd5;
+  --tl-text: #9a3412;
+  --tl-border: #fed7aa;
+}
+
+.timeline-tone-moderate {
+  --tl-dot: #d97706;
+  --tl-bg: #fef3c7;
+  --tl-text: #92400e;
+  --tl-border: #fde68a;
+}
+
+.timeline-estimate {
+  padding-left: 16px;
+}
+
+.timeline-card {
+  border-left: 4px solid var(--tl-dot);
+}
+
+.timeline-badge {
+  background-color: var(--tl-bg);
+  color: var(--tl-text);
+  border: 1px solid var(--tl-border);
+}
+
+.timeline-badge .live-dot {
+  background-color: var(--tl-dot);
+}
+
+.expand-drawer-surface {
+  background-color: var(--bg-surface);
+}
+
+.badge-report-type {
+  background-color: #f5f4ee;
+  border: 1px solid var(--border-subtle);
+}
+
+.impact-card-adopted {
+  border-color: var(--status-good-border);
+}
+
+.impact-switch-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.impact-switch-label.adopted {
+  color: var(--status-good);
+}
+
+.hacks-progress-group {
+  flex: 1 1 280px;
+}

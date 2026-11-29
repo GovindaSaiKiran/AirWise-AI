@@ -5,9 +5,12 @@ import { AirWiseContext } from '../src/hooks/airWiseContext';
 import { ImpactPage } from '../src/pages/ImpactPage';
 import { DailyPlanPage } from '../src/pages/DailyPlanPage';
 import { CommunityPage } from '../src/pages/CommunityPage';
+import { IndoorHacksPage } from '../src/pages/IndoorHacksPage';
+import { FamilyPage } from '../src/pages/FamilyPage';
 import { LocationModal } from '../src/components/LocationModal';
 import { ChatMarkdown } from '../src/components/ChatMarkdown';
 import { initialImpactActions } from '../src/data/impact';
+import { initialIndoorHacks } from '../src/data/recommendations';
 
 function createStore(overrides = {}) {
   return {
@@ -335,5 +338,156 @@ describe('LocationModal failure communication & ChatMarkdown XSS/URL security', 
     expect(screen.getByText('Evil JS')).toBeInTheDocument();
     expect(screen.getByText('Evil Data')).toBeInTheDocument();
     expect(screen.getByText('Evil VB')).toBeInTheDocument();
+  });
+});
+
+describe('IndoorHacksPage search, category filtering, details toggle, and habit adoption', () => {
+  it('filters by category and search query, shows empty match state, and toggles active hacks', () => {
+    const toggleHackApplied = vi.fn();
+    const store = createStore({
+      indoorHacks: initialIndoorHacks,
+      appliedHackIds: [initialIndoorHacks[0].id],
+      toggleHackApplied,
+    });
+
+    render(
+      <AirWiseContext.Provider value={store}>
+        <MemoryRouter>
+          <IndoorHacksPage />
+        </MemoryRouter>
+      </AirWiseContext.Provider>
+    );
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: new RegExp(`1 of ${initialIndoorHacks.length} indoor habits active today`, 'i'),
+      })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      String(Math.round((1 / initialIndoorHacks.length) * 100))
+    );
+
+    const cookingPill = screen.getByRole('button', { name: 'Cooking' });
+    fireEvent.click(cookingPill);
+    expect(cookingPill).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(initialIndoorHacks[1].title)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    const searchInput = screen.getByLabelText('Search indoor air quality hacks');
+    fireEvent.change(searchInput, { target: { value: 'wet mopping' } });
+    expect(screen.getByText(/Prefer wet mopping over dry sweeping/i)).toBeInTheDocument();
+
+    const whyBtn = screen.getAllByRole('button', { name: /Why it helps/i })[0];
+    fireEvent.click(whyBtn);
+    expect(whyBtn).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Apply today/i })[0]);
+    expect(toggleHackApplied).toHaveBeenCalled();
+
+    fireEvent.change(searchInput, { target: { value: 'zzzznonexistent' } });
+    expect(screen.getByText(/No indoor hacks matched “zzzznonexistent”/i)).toBeInTheDocument();
+  });
+});
+
+describe('FamilyPage empty, populated CRUD, edit modal, and delete flows', () => {
+  it('renders empty state heading level h2, creates/edits members with validation, and removes members', () => {
+    const saveFamilyMember = vi.fn();
+    const removeFamilyMember = vi.fn();
+    const member = {
+      id: 'fam-1',
+      name: 'Asha',
+      age: 64,
+      occupation: 'Retired',
+      commute: 'None',
+      outdoorActivity: 'Morning walk',
+      preferences: 'Dust sensitivity',
+      category: 'senior',
+      recommendation: 'Walk briefly around noon.',
+    };
+
+    const emptyStore = createStore({ familyMembers: [], saveFamilyMember, removeFamilyMember });
+    const { rerender } = render(
+      <AirWiseContext.Provider value={emptyStore}>
+        <MemoryRouter>
+          <FamilyPage />
+        </MemoryRouter>
+      </AirWiseContext.Provider>
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Your family directory is empty' })
+    ).toBeInTheDocument();
+
+    const populatedStore = createStore({
+      familyMembers: [member],
+      saveFamilyMember,
+      removeFamilyMember,
+    });
+    rerender(
+      <AirWiseContext.Provider value={populatedStore}>
+        <MemoryRouter>
+          <FamilyPage />
+        </MemoryRouter>
+      </AirWiseContext.Provider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Asha' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Edit Asha');
+
+    const nameInput = screen.getByLabelText(/Name \*/i);
+    fireEvent.change(nameInput, { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/Please enter a name/i);
+
+    fireEvent.change(nameInput, { target: { value: 'Asha Devi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(saveFamilyMember).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'fam-1', name: 'Asha Devi' })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Asha' }));
+    expect(removeFamilyMember).toHaveBeenCalledWith('fam-1');
+  });
+});
+
+describe('CommunityPage filtered empty state and zones error retry', () => {
+  it('shows filtered-empty feedback with reset button and wires zonesError retry to refreshConditions', () => {
+    const refreshConditions = vi.fn();
+    const store = createStore({
+      zonesError: 'Neighborhood monitoring feed offline',
+      refreshConditions,
+      communityReports: [
+        {
+          id: 'rep-1',
+          typeId: 'smoke',
+          typeLabel: 'Smoke plume',
+          zoneName: 'Central',
+          locationDetail: 'Ring Road',
+          note: 'Diesel exhaust',
+          timeAgo: 'Just now',
+          confirmations: 1,
+          confirmedByMe: true,
+        },
+      ],
+    });
+
+    render(
+      <AirWiseContext.Provider value={store}>
+        <MemoryRouter>
+          <CommunityPage />
+        </MemoryRouter>
+      </AirWiseContext.Provider>
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Neighborhood monitoring feed offline');
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(refreshConditions).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Garbage burning' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/No community reports match this category filter/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all reports' }));
+    expect(screen.getByText(/Ring Road/)).toBeInTheDocument();
   });
 });

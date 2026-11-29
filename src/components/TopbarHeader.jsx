@@ -61,6 +61,7 @@ export function TopbarHeader({
           className="mobile-menu-btn"
           onClick={onOpenSidebar}
           aria-label="Open navigation menu"
+          aria-controls="primary-sidebar"
           aria-expanded={sidebarOpen}
         >
           <Menu size={18} aria-hidden="true" />
@@ -88,6 +89,7 @@ export function TopbarHeader({
           type="button"
           className="ai-toggle-btn"
           onClick={onOpenAiDrawer}
+          aria-controls="ai-assistant-panel"
           aria-expanded={aiDrawerOpen}
           aria-label="Open AirWise AI assistant"
         >

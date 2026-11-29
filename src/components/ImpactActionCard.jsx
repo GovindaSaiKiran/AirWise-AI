@@ -2,16 +2,12 @@ import { ArrowRight } from 'lucide-react';
 
 /**
  * Interactive routine-swap comparison card allowing households to adopt cleaner alternatives.
- * @param {{ action: object, isAdopted: boolean, onToggle: (id: string) => void }} props
+ * @param {{ action: object, isAdopted: boolean, onToggle: (id: string) => void }} props - Swap action card props.
+ * @returns {import('react').ReactElement} Interactive swap action card.
  */
 export function ImpactActionCard({ action, isAdopted, onToggle }) {
   return (
-    <article
-      className="card"
-      style={{
-        borderColor: isAdopted ? 'var(--status-good-border)' : 'var(--border-subtle)',
-      }}
-    >
+    <article className={`card ${isAdopted ? 'impact-card-adopted' : ''}`}>
       <div className="flex-row-between flex-row-wrap gap-12 mb-12">
         <div className="flex-row-wrap gap-8">
           <span className="badge badge-neutral">{action.category}</span>
@@ -19,13 +15,7 @@ export function ImpactActionCard({ action, isAdopted, onToggle }) {
         </div>
 
         <div className="flex-row-center gap-9">
-          <span
-            style={{
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: isAdopted ? 'var(--status-good)' : 'var(--text-muted)',
-            }}
-          >
+          <span className={`impact-switch-label ${isAdopted ? 'adopted' : ''}`}>
             {isAdopted ? 'Adopted today' : 'Switch routine'}
           </span>
           <button

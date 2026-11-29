@@ -1,8 +1,11 @@
 import { requestJson } from './api';
 
 /**
- * Consolidated Conditions Service
- * Fetches real-time AQI, component pollutants, and weather in a single network request.
+ * Fetches real-time AQI, component pollutants, and weather telemetry in a single request.
+ * @param {number} latitude - Geographic latitude.
+ * @param {number} longitude - Geographic longitude.
+ * @param {AbortSignal} [signal] - Optional cancellation signal.
+ * @returns {Promise<{ airQuality: object, weather: object }>} Normalized air quality and weather payloads.
  */
 export async function getConditions(latitude, longitude, signal) {
   if (latitude == null || longitude == null) {
@@ -42,8 +45,12 @@ export async function getConditions(latitude, longitude, signal) {
 }
 
 /**
- * Air Quality Service
- * Fetches real-time AQI, component pollutants, and hourly forecasts via /api/conditions.
+ * Fetches real-time air quality metrics and hourly dispersion timeline via /api/conditions.
+ * Preserved as a dedicated adapter export for consumers and service tests.
+ * @param {number} latitude - Geographic latitude.
+ * @param {number} longitude - Geographic longitude.
+ * @param {AbortSignal} [signal] - Optional cancellation signal.
+ * @returns {Promise<object>} Normalized air quality object.
  */
 export async function getAirQuality(latitude, longitude, signal) {
   const { airQuality } = await getConditions(latitude, longitude, signal);

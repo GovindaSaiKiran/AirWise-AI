@@ -5,6 +5,7 @@ import { useEnvironmentFeed } from './useEnvironmentFeed';
 import { useFamilyProfiles } from './useFamilyProfiles';
 import { useAssistantChat } from './useAssistantChat';
 import { buildAirWiseContext } from '../utils/aiContextBuilder';
+import { createUniqueId } from '../utils/idGenerator';
 import { initialIndoorHacks } from '../data/recommendations';
 import { initialImpactActions } from '../data/impact';
 import { reportTypes } from '../data/community';
@@ -22,7 +23,7 @@ function toggleListItem(prev, id) {
 
 function createNotification(title, message, type) {
   return {
-    id: `notif-${type}-${Date.now()}`,
+    id: createUniqueId(`notif-${type}`),
     title,
     message,
     time: 'Just now',
@@ -34,7 +35,7 @@ function createNotification(title, message, type) {
 function buildNewReport(reportInput, currentLocation) {
   const chosenType = reportTypes.find((t) => t.id === reportInput.typeId) || reportTypes[0];
   return {
-    id: `rep-${Date.now()}`,
+    id: createUniqueId('rep'),
     typeId: chosenType.id,
     typeLabel: chosenType.label,
     zoneName: reportInput.zoneName || currentLocation.city,
@@ -60,15 +61,33 @@ function updateConfirmationList(reports, reportId) {
   });
 }
 
+function isValidReportList(parsed) {
+  return (
+    Array.isArray(parsed) &&
+    parsed.every(
+      (r) => r && typeof r === 'object' && typeof r.id === 'string' && typeof r.typeId === 'string'
+    )
+  );
+}
+
+function isValidStringList(parsed) {
+  return Array.isArray(parsed) && parsed.every((id) => typeof id === 'string');
+}
+
 /**
  * Root state provider orchestrating live telemetry, household profiles, field reports, and AI context.
- * @param {{ children: import('react').ReactNode }} props
+ * @param {{ children: import('react').ReactNode }} props - Provider child elements.
+ * @returns {import('react').ReactElement} Context provider wrapping children.
  */
 export function AirWiseProvider({ children }) {
   const [currentLocation, setCurrentLocation] = usePersistedState('airwise_current_location', DEFAULT_COORDS);
-  const [communityReports, setCommunityReports] = usePersistedState('airwise_community_reports', []);
-  const [appliedHackIds, setAppliedHackIds] = usePersistedState('airwise_applied_hacks', []);
-  const [adoptedImpactIds, setAdoptedImpactIds] = usePersistedState('airwise_adopted_impact', []);
+  const [communityReports, setCommunityReports] = usePersistedState(
+    'airwise_community_reports',
+    [],
+    isValidReportList
+  );
+  const [appliedHackIds, setAppliedHackIds] = usePersistedState('airwise_applied_hacks', [], isValidStringList);
+  const [adoptedImpactIds, setAdoptedImpactIds] = usePersistedState('airwise_adopted_impact', [], isValidStringList);
   const [notifications, setNotifications] = useState([]);
 
   const env = useEnvironmentFeed(currentLocation);

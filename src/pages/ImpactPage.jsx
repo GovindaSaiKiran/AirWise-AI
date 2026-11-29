@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Info, Leaf } from 'lucide-react';
 import { impactCategories } from '../data/impact';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
@@ -7,8 +7,8 @@ import { ImpactActionCard } from '../components/ImpactActionCard';
 function ImpactSummaryBanner({ adoptedCount, totalCount, progressPct, uniqueBadges }) {
   return (
     <section className="card mb-20" aria-label="Daily Impact Summary">
-      <div className="flex-row-between flex-row-wrap gap-14" style={{ alignItems: 'flex-start' }}>
-        <div className="flex-row-center gap-12" style={{ alignItems: 'flex-start' }}>
+      <div className="flex-row-between flex-row-wrap gap-14 items-start">
+        <div className="flex-row-center gap-12 items-start">
           <div className="summary-icon-good" aria-hidden="true">
             <Leaf size={20} />
           </div>
@@ -71,13 +71,22 @@ export function ImpactPage() {
   const { impactActions, adoptedImpactIds, toggleImpactAdopted } = useAirWiseStore();
   const [selectedCategory, setSelectedCategory] = useState('All');
 
-  const adoptedActions = impactActions.filter((a) => adoptedImpactIds.includes(a.id));
-  const filteredActions =
-    selectedCategory === 'All'
-      ? impactActions
-      : impactActions.filter((a) => a.category === selectedCategory);
+  const adoptedActions = useMemo(
+    () => impactActions.filter((a) => adoptedImpactIds.includes(a.id)),
+    [impactActions, adoptedImpactIds]
+  );
+  const filteredActions = useMemo(
+    () =>
+      selectedCategory === 'All'
+        ? impactActions
+        : impactActions.filter((a) => a.category === selectedCategory),
+    [impactActions, selectedCategory]
+  );
 
-  const uniqueBadges = Array.from(new Set(adoptedActions.flatMap((a) => a.badges)));
+  const uniqueBadges = useMemo(
+    () => Array.from(new Set(adoptedActions.flatMap((a) => a.badges))),
+    [adoptedActions]
+  );
   const progressPct = Math.round((adoptedActions.length / Math.max(1, impactActions.length)) * 100);
 
   return (

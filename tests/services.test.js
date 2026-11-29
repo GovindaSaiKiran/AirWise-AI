@@ -29,6 +29,14 @@ describe('Frontend Service Adapters', () => {
             lon: 77.209,
             result_type: 'city',
           },
+          {
+            city: 'Noida',
+            region: 'UP, India',
+            formatted: 'Noida, India',
+            lat: 28.5355,
+            lon: 77.391,
+            result_type: 'city',
+          },
         ],
       }),
     });
@@ -45,24 +53,33 @@ describe('Frontend Service Adapters', () => {
     expect(passedSignal.aborted).toBe(true);
     expect(results[0].city).toBe('Delhi');
     expect(results[0].latitude).toBe(28.6139);
+    expect(results[1].id).toBe('28.5355-77.391');
   });
 
-  it('returns empty array for blank location queries and supports reverseGeocodeCoordinates', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ city: 'Mumbai', region: 'Maharashtra, India' }),
+  it('returns empty array for blank/null location queries and handles empty geocode results', async () => {
+    const mockFetch = vi.fn(async (url) => {
+      if (String(url).includes('reverse')) {
+        return { ok: true, json: async () => ({ city: 'Mumbai', region: 'Maharashtra, India' }) };
+      }
+      return { ok: true, json: async () => ({}) };
     });
     vi.stubGlobal('fetch', mockFetch);
 
     expect(await searchLocations('   ')).toEqual([]);
+    expect(await searchLocations(null)).toEqual([]);
     expect(mockFetch).not.toHaveBeenCalled();
+
+    expect(await searchLocations('nowhere')).toEqual([]);
 
     const rev = await reverseGeocodeCoordinates(19.076, 72.8777);
     expect(rev.city).toBe('Mumbai');
-    expect(mockFetch).toHaveBeenCalledWith('/api/reverse-geocode?lat=19.076&lon=72.8777', expect.any(Object));
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/reverse-geocode?lat=19.076&lon=72.8777',
+      expect.any(Object)
+    );
   });
 
-  it('resolves and rejects browser geolocation cleanly', async () => {
+  it('resolves and rejects browser geolocation cleanly including default error text', async () => {
     vi.stubGlobal('navigator', {
       geolocation: {
         getCurrentPosition: (ok) => ok({ coords: { latitude: 12.97, longitude: 77.59 } }),
@@ -76,6 +93,13 @@ describe('Frontend Service Adapters', () => {
       },
     });
     await expect(getBrowserCoordinates()).rejects.toThrow('Permission denied');
+
+    vi.stubGlobal('navigator', {
+      geolocation: {
+        getCurrentPosition: (_ok, fail) => fail({}),
+      },
+    });
+    await expect(getBrowserCoordinates()).rejects.toThrow('Location permission denied');
 
     vi.stubGlobal('navigator', {});
     await expect(getBrowserCoordinates()).rejects.toThrow(/not supported/i);
@@ -99,7 +123,7 @@ describe('Frontend Service Adapters', () => {
     await expect(getAirQuality(28.6139, 77.209)).rejects.toThrow('Environmental telemetry offline');
   });
 
-  it('normalizes weather, air quality, and community zones from live payloads', async () => {
+  it('normalizes weather, air quality, and community zones from live and sparse payloads', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url) => {
@@ -131,6 +155,8 @@ describe('Frontend Service Adapters', () => {
 
     const combined = await getConditions(28.6139, 77.209);
     expect(combined.airQuality.aqi).toBe(155);
+    expect(combined.airQuality.aqiScale).toBe('US AQI (Live telemetry)');
+    expect(combined.airQuality.dailyTimeline).toEqual([]);
     expect(combined.weather.temperature).toBe(24);
 
     const aq = await getAirQuality(28.6139, 77.209);
@@ -148,11 +174,23 @@ describe('Frontend Service Adapters', () => {
     const zones = await getCommunityZones(28.6139, 77.209);
     expect(zones).toHaveLength(1);
     expect(zones[0].name).toBe('School zone');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({}),
+      })
+    );
+    expect(await getCommunityZones(28.6139, 77.209)).toEqual([]);
   });
 
   it('handles AI chat, family plan generation, status, and error cases cleanly', async () => {
     await expect(sendMessage({ message: '   ' })).rejects.toThrow(/cannot be empty/i);
     expect(await generateFamilyPlan({ context: {}, familyMembers: [] })).toEqual({
+      recommendations: [],
+    });
+    expect(await generateFamilyPlan({ context: {}, familyMembers: null })).toEqual({
       recommendations: [],
     });
 
@@ -180,18 +218,14 @@ describe('Frontend Service Adapters', () => {
     });
     expect(plan.recommendations).toHaveLength(1);
 
-    const res = await sendMessage({
-      message: 'Can I jog at 7 AM?',
-      history: [{ role: 'user', content: 'Hi' }],
-      context: { location: { name: 'Delhi' }, airQuality: { aqi: 182 } },
-    });
+    const res = await sendMessage({ message: 'Can I jog at 7 AM?' });
     expect(res.message).toContain('midday');
 
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Network down')));
     expect(await getAiStatus()).toBe(false);
   });
 
-  it('handles non-JSON HTTP errors and request timeouts cleanly in requestJson', async () => {
+  it('handles non-JSON errors, timeoutMs <= 0, pre-aborted signals, and timeouts in requestJson', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -209,6 +243,30 @@ describe('Frontend Service Adapters', () => {
       message: 'API request failed with status 503',
     });
 
+    // timeoutMs <= 0 passes external signal without internal timeout controller
+    const noTimeoutFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+    vi.stubGlobal('fetch', noTimeoutFetch);
+    const externalCtrl = new AbortController();
+    expect(await requestJson('/api/health', { timeoutMs: 0, signal: externalCtrl.signal })).toEqual({
+      ok: true,
+    });
+    expect(noTimeoutFetch.mock.calls[0][1].signal).toBe(externalCtrl.signal);
+
+    // Pre-aborted external signal preserves user AbortError instead of converting to 408
+    const abortedCtrl = new AbortController();
+    abortedCtrl.abort(new DOMException('Caller cancelled', 'AbortError'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url, init) => Promise.reject(init.signal.reason))
+    );
+    await expect(requestJson('/api/health', { signal: abortedCtrl.signal })).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+
+    // Request timeout produces 408 ApiError
     vi.stubGlobal(
       'fetch',
       vi.fn((_url, init) => {

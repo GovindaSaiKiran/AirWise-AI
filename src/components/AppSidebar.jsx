@@ -8,9 +8,9 @@ import { Sparkles, Wind, X } from 'lucide-react';
 export function AppSidebar({ navItems, isOpen, onClose, familyCount }) {
   return (
     <>
-      <aside className={`sidebar ${isOpen ? 'open' : ''}`} aria-label="Sidebar">
+      <aside id="primary-sidebar" className={`sidebar ${isOpen ? 'open' : ''}`} aria-label="Sidebar">
         <div>
-          <div className="brand-block" style={{ justifyContent: 'space-between' }}>
+          <div className="brand-block">
             <div className="flex-row-center gap-11">
               <div className="brand-mark" aria-hidden="true">
                 <Wind size={19} />

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   CircleMarker,
   MapContainer,
+  Popup,
   TileLayer,
   Tooltip,
   useMap,
@@ -26,13 +27,18 @@ function MapController({ zones, selectedZone, cityKey, onMapClick }) {
   useEffect(() => {
     const container = map.getContainer();
     const timer = setTimeout(() => map.invalidateSize(), 120);
+    let resizeTimer = null;
     let observer;
     if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => map.invalidateSize());
+      observer = new ResizeObserver(() => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => map.invalidateSize(), 100);
+      });
       observer.observe(container);
     }
     return () => {
       clearTimeout(timer);
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (observer) observer.disconnect();
     };
   }, [map]);
@@ -87,10 +93,25 @@ function CommunityMarkersLayer({ communityZones, communityReports, selectedZone,
           >
             <Tooltip direction="top" offset={[0, -10]}>
               <strong>{zone.name}</strong>
-              <div className="text-muted-xs" style={{ color: 'inherit' }}>
+              <div className="text-xs-inherit">
                 {zone.subtitle} · AQI {zone.aqi} ({zone.status})
               </div>
             </Tooltip>
+            <Popup>
+              <div className="flex-col-stack gap-6">
+                <strong>{zone.name}</strong>
+                <div className="text-xs-inherit">
+                  {zone.subtitle} · AQI {zone.aqi} ({zone.status})
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-compact"
+                  onClick={() => onSelectZone(zone.id)}
+                >
+                  Inspect {zone.name}
+                </button>
+              </div>
+            </Popup>
           </CircleMarker>
         );
       })}
@@ -108,9 +129,7 @@ function CommunityMarkersLayer({ communityZones, communityReports, selectedZone,
           >
             <Tooltip direction="top" offset={[0, -8]}>
               <strong>{rep.typeLabel}</strong>
-              <div className="text-muted-xs" style={{ color: 'inherit' }}>
-                {rep.locationDetail}
-              </div>
+              <div className="text-xs-inherit">{rep.locationDetail}</div>
             </Tooltip>
           </CircleMarker>
         );
@@ -121,7 +140,8 @@ function CommunityMarkersLayer({ communityZones, communityReports, selectedZone,
 
 /**
  * Interactive Leaflet monitoring map paired with an accessible zone inspector panel.
- * @param {object} props
+ * @param {object} props - CommunityMap component props.
+ * @returns {import('react').ReactElement} Interactive map and inspector grid.
  */
 export function CommunityMap({
   currentLocation,
@@ -137,6 +157,9 @@ export function CommunityMap({
     selectedZone?.lat ?? currentLocation.latitude,
     selectedZone?.lon ?? currentLocation.longitude,
   ];
+  const zoneAnnouncement = selectedZone
+    ? `Selected zone: ${selectedZone.name}, ${selectedZone.subtitle}, AQI ${selectedZone.aqi} (${selectedZone.status}).`
+    : '';
 
   return (
     <div className="community-layout">
@@ -145,6 +168,10 @@ export function CommunityMap({
         role="region"
         aria-label={`Interactive air quality map for ${currentLocation.city}. Use the zone selector buttons alongside the map for keyboard navigation or submit a local report directly.`}
       >
+        <div className="sr-only" aria-live="polite">
+          {zoneAnnouncement}
+        </div>
+
         <MapContainer center={mapCenter} zoom={12} scrollWheelZoom className="leaflet-map-fill">
           <TileLayer
             url="/api/map-tiles/{z}/{x}/{y}.png"
@@ -175,10 +202,10 @@ export function CommunityMap({
           <span>Fit zones</span>
         </button>
 
-        <div className="map-legend" aria-label="AQI Map Legend">
+        <div className="map-legend" role="region" aria-label="AQI Map Legend">
           {LEGEND_TIERS.map((tier) => (
             <span key={tier.label} className="map-legend-item">
-              <span className={`legend-dot ${tier.dotClass}`} />
+              <span className={`legend-dot ${tier.dotClass}`} aria-hidden="true" />
               {tier.label}
             </span>
           ))}

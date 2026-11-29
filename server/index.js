@@ -23,6 +23,11 @@ import { createConditionsRouter } from './routes/conditions.js';
 import { createLocationRouter } from './routes/location.js';
 import { createAiRouter } from './routes/ai.js';
 
+/**
+ * AirWise Express API server and standalone SPA static host entrypoint.
+ * @module server/index
+ */
+
 const PORT = Number(process.env.PORT) || 3001;
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(__dirname, '..', 'dist');
@@ -38,35 +43,60 @@ export {
   sanitizeErrorMessage,
 };
 
-/**
- * Configures and returns the hardened Express API application instance.
- * @param {{ rateLimitMax?: number, aiRateLimitMax?: number, bypassRateLimitInTest?: boolean }} [options]
- * @returns {import('express').Express}
- */
-export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateLimitInTest = true } = {}) {
-  const app = express();
-  const getKeys = () => ({
-    OPENWEATHER_API_KEY: process.env.OPENWEATHER_API_KEY || '',
-    GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
-    GEOAPIFY_API_KEY: process.env.GEOAPIFY_API_KEY || '',
-  });
-
-  const allowedOrigins = (
-    process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173'
-  )
+function getAllowedOrigins() {
+  return (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://127.0.0.1:5173')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+}
 
+function readRuntimeKeys() {
+  return {
+    OPENWEATHER_API_KEY: process.env.OPENWEATHER_API_KEY || '',
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+    GEOAPIFY_API_KEY: process.env.GEOAPIFY_API_KEY || '',
+  };
+}
+
+function configureStaticAssets(appInstance) {
+  const distIndex = join(DIST_DIR, 'index.html');
+  if (process.env.NODE_ENV === 'test' || !existsSync(distIndex)) return;
+
+  appInstance.use(
+    express.static(DIST_DIR, {
+      maxAge: '1y',
+      immutable: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        }
+      },
+    })
+  );
+  appInstance.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    return res.sendFile(distIndex);
+  });
+}
+
+/**
+ * Configures and returns the hardened Express API application instance.
+ * @param {{ rateLimitMax?: number, aiRateLimitMax?: number, bypassRateLimitInTest?: boolean }} [options={}] - Server factory overrides.
+ * @returns {import('express').Express} Configured Express application.
+ */
+export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateLimitInTest = true } = {}) {
+  const appInstance = express();
   const responseCache = new TtlCache({ maxEntries: 250 });
   const cachedDedupe = createCachedDedupe(responseCache);
 
-  app.set('trust proxy', 1);
-  app.disable('x-powered-by');
-  app.use(securityHeadersMiddleware);
-  app.use(requestObservabilityMiddleware);
-  app.use(createCorsMiddleware(allowedOrigins));
-  app.use(express.json({ limit: '64kb' }));
+  if (process.env.VERCEL || process.env.TRUST_PROXY === '1') {
+    appInstance.set('trust proxy', 1);
+  }
+  appInstance.disable('x-powered-by');
+  appInstance.use(securityHeadersMiddleware);
+  appInstance.use(requestObservabilityMiddleware);
+  appInstance.use(createCorsMiddleware(getAllowedOrigins()));
+  appInstance.use(express.json({ limit: '64kb' }));
 
   const generalLimiter = createRateLimiter({
     windowMs: 60_000,
@@ -79,10 +109,10 @@ export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateL
     bypassInTest: bypassRateLimitInTest,
   });
 
-  app.use('/api/', generalLimiter);
+  appInstance.use('/api/', generalLimiter);
 
-  app.get('/api/health', (_req, res) => {
-    const keys = getKeys();
+  appInstance.get('/api/health', (_req, res) => {
+    const keys = readRuntimeKeys();
     res.json({
       ok: true,
       services: {
@@ -93,24 +123,20 @@ export function createApp({ rateLimitMax = 300, aiRateLimitMax = 30, bypassRateL
     });
   });
 
-  app.use('/api', createConditionsRouter({ cachedDedupe, getKeys }));
-  app.use('/api', createLocationRouter({ cachedDedupe, getKeys }));
-  app.use('/api', createAiRouter({ aiLimiter, getKeys }));
+  appInstance.use('/api', createConditionsRouter({ cachedDedupe, getKeys: readRuntimeKeys }));
+  appInstance.use('/api', createLocationRouter({ cachedDedupe, getKeys: readRuntimeKeys }));
+  appInstance.use('/api', createAiRouter({ aiLimiter, getKeys: readRuntimeKeys }));
 
-  const distIndex = join(DIST_DIR, 'index.html');
-  if (process.env.NODE_ENV !== 'test' && existsSync(distIndex)) {
-    app.use(express.static(DIST_DIR));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/')) return next();
-      return res.sendFile(distIndex);
-    });
-  }
+  configureStaticAssets(appInstance);
+  appInstance.use(errorHandlerMiddleware);
 
-  app.use(errorHandlerMiddleware);
-
-  return app;
+  return appInstance;
 }
 
+/**
+ * Shared singleton Express application instance used by both Vercel serverless and standalone Node.
+ * @type {import('express').Express}
+ */
 export const app = createApp();
 
 const isDirectExecution =

@@ -6,24 +6,51 @@ import { useAirWiseStore } from '../hooks/useAirWiseStore';
 import { CommunityMap } from '../components/CommunityMap';
 import { CommunityReportCard } from '../components/CommunityReportCard';
 import { CommunityReportModal } from '../components/CommunityReportModal';
-import { ErrorState } from '../components/StatusState';
+import { EmptyStateCard, ErrorState } from '../components/StatusState';
+
+function FieldNotesBody({ communityReports, filteredReports, onSelectFilter, onOpenReport, onConfirm }) {
+  if (communityReports.length === 0) {
+    return (
+      <EmptyStateCard
+        icon={<Plus size={22} />}
+        title="No community reports yet"
+        description="Notice waste burning, heavy construction dust, or dense traffic plumes? Click anywhere on the map or use the button below to alert neighbors."
+        action={
+          <button type="button" className="btn btn-primary mt-6" onClick={() => onOpenReport(null)}>
+            <Plus size={15} aria-hidden="true" />
+            <span>Submit report</span>
+          </button>
+        }
+      />
+    );
+  }
+  if (filteredReports.length === 0) {
+    return (
+      <div className="card status-state-panel" role="status">
+        <div>No community reports match this category filter.</div>
+        <button type="button" className="btn btn-secondary btn-sm mt-12" onClick={() => onSelectFilter('all')}>
+          Show all reports
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="hacks-grid">
+      {filteredReports.map((report) => (
+        <CommunityReportCard key={report.id} report={report} onConfirm={onConfirm} />
+      ))}
+    </div>
+  );
+}
 
 function FieldNotesSection({
-  city,
-  communityReports,
-  filteredReports,
-  selectedTypeFilter,
-  onSelectFilter,
-  onOpenReport,
-  onConfirm,
+  city, communityReports, filteredReports, selectedTypeFilter, onSelectFilter, onOpenReport, onConfirm,
 }) {
   return (
     <section className="section-block" aria-labelledby="community-reports-heading">
       <div className="section-header">
         <div>
-          <h2 id="community-reports-heading" className="section-title">
-            Local Field Notes
-          </h2>
+          <h2 id="community-reports-heading" className="section-title">Local Field Notes</h2>
           <p className="section-subtitle">
             Your browser-saved smoke, dust, and traffic observations for {city} (stored locally on this device).
           </p>
@@ -54,27 +81,13 @@ function FieldNotesSection({
         )}
       </div>
 
-      {communityReports.length === 0 ? (
-        <div className="card empty-state-card">
-          <div className="empty-state-icon" aria-hidden="true">
-            <Plus size={22} />
-          </div>
-          <h3 className="card-title-lg">No community reports yet</h3>
-          <p className="text-secondary-lg" style={{ maxWidth: 420 }}>
-            Notice waste burning, heavy construction dust, or dense traffic plumes? Click anywhere on the map or use the button below to alert neighbors.
-          </p>
-          <button type="button" className="btn btn-primary mt-6" onClick={() => onOpenReport(null)}>
-            <Plus size={15} aria-hidden="true" />
-            <span>Submit report</span>
-          </button>
-        </div>
-      ) : (
-        <div className="hacks-grid">
-          {filteredReports.map((report) => (
-            <CommunityReportCard key={report.id} report={report} onConfirm={onConfirm} />
-          ))}
-        </div>
-      )}
+      <FieldNotesBody
+        communityReports={communityReports}
+        filteredReports={filteredReports}
+        onSelectFilter={onSelectFilter}
+        onOpenReport={onOpenReport}
+        onConfirm={onConfirm}
+      />
     </section>
   );
 }
@@ -126,16 +139,12 @@ function useReportModalForm({ currentLocation, selectedZone, addCommunityReport 
 
 /**
  * Community Air Watch page displaying hyperlocal monitoring zones and browser-local field notes.
+ * @returns {import('react').ReactElement} Community air map and field notes page.
  */
 export function CommunityPage() {
   const {
-    currentLocation,
-    communityZones,
-    isLoadingZones,
-    zonesError,
-    communityReports,
-    addCommunityReport,
-    toggleConfirmReport,
+    currentLocation, communityZones, isLoadingZones, zonesError,
+    communityReports, addCommunityReport, toggleConfirmReport, refreshConditions,
   } = useAirWiseStore();
 
   const [selectedZoneId, setSelectedZoneId] = useState(null);
@@ -166,7 +175,7 @@ export function CommunityPage() {
         </div>
 
         {zonesError ? (
-          <ErrorState message={zonesError} />
+          <ErrorState message={zonesError} onRetry={refreshConditions} />
         ) : (
           <CommunityMap
             currentLocation={currentLocation}

@@ -6,6 +6,11 @@ import {
 } from '../utils/aqi.js';
 import { fetchWithTimeout, sanitizeErrorMessage } from '../utils/sanitize.js';
 
+/**
+ * Environmental telemetry and multi-point neighborhood monitoring aggregation service.
+ * @module server/services/conditionsService
+ */
+
 function roundOrNull(val) {
   return typeof val === 'number' ? Math.round(val) : null;
 }
@@ -30,18 +35,26 @@ function buildDispersionNote(temperature, windSpeed) {
   return `${temperature}°C air with ${suffix}`;
 }
 
-function mergeOpenWeatherPayloads(metrics, owWx = {}, owAqi = {}) {
-  const comp = owAqi.list?.[0]?.components || {};
-  const main = owWx.main || {};
-  const windMps = owWx.wind?.speed;
+function extractOwComponents(owAqi) {
+  const first = owAqi && Array.isArray(owAqi.list) ? owAqi.list[0] : null;
+  return first && first.components ? first.components : {};
+}
+
+function mergeOpenWeatherPayloads(metrics, owWx, owAqi) {
+  const comp = extractOwComponents(owAqi);
+  const main = owWx?.main || {};
+  const windMps = owWx?.wind?.speed;
+  const hasOwPm25 = typeof comp.pm2_5 === 'number';
+  const hasOwWind = typeof windMps === 'number';
+
   return {
     ...metrics,
     pm25: firstValid(roundOrNull(comp.pm2_5), metrics.pm25),
     pm10: firstValid(roundOrNull(comp.pm10), metrics.pm10),
-    aqi: typeof comp.pm2_5 === 'number' ? pm25ToUsAqi(comp.pm2_5) : metrics.aqi,
+    aqi: hasOwPm25 ? pm25ToUsAqi(comp.pm2_5) : metrics.aqi,
     temperature: firstValid(roundOrNull(main.temp), metrics.temperature),
     humidity: firstValid(roundOrNull(main.humidity), metrics.humidity),
-    windSpeed: typeof windMps === 'number' ? Math.round(windMps * 3.6) : metrics.windSpeed,
+    windSpeed: hasOwWind ? Math.round(windMps * 3.6) : metrics.windSpeed,
     providerUsed: 'OpenWeather + Open-Meteo Forecast',
   };
 }
@@ -89,12 +102,21 @@ function extractOpenMeteoMetrics(omAqi, omWx) {
   };
 }
 
+function buildForecastSchedule(omAqi, windSpeed) {
+  const hourly = omAqi?.hourly || {};
+  const hourlyAqi = hourly.us_aqi || [];
+  const hourlyTimes = hourly.time || [];
+  const bestWindow = computeBestWindow(hourlyTimes, hourlyAqi, omAqi?.current?.time || null);
+  const dailyTimeline = buildDailyTimeline(hourlyAqi, bestWindow?.timeRange, windSpeed);
+  return { bestWindow, dailyTimeline };
+}
+
 /**
  * Fetches live environmental telemetry from Open-Meteo and optional OpenWeather enrichment.
- * @param {number} lat
- * @param {number} lon
- * @param {string} openWeatherKey
- * @returns {Promise<object>}
+ * @param {number} lat - Validated latitude in degrees.
+ * @param {number} lon - Validated longitude in degrees.
+ * @param {string} openWeatherKey - Optional OpenWeatherMap API key for secondary enrichment.
+ * @returns {Promise<object>} Normalized live air quality, weather, best window, and timeline payload.
  */
 export async function fetchLiveConditionsData(lat, lon, openWeatherKey) {
   const [omAqiRes, omWxRes] = await Promise.all([
@@ -119,8 +141,7 @@ export async function fetchLiveConditionsData(lat, lon, openWeatherKey) {
   const baseMetrics = extractOpenMeteoMetrics(omAqi, omWx);
   const metrics = await applyOpenWeatherEnrichment(baseMetrics, lat, lon, openWeatherKey);
   const { status, summary } = classifyAqi(metrics.aqi);
-  const hourlyAqi = omAqi?.hourly?.us_aqi || [];
-  const bestWindow = computeBestWindow(omAqi?.hourly?.time || [], hourlyAqi);
+  const { bestWindow, dailyTimeline } = buildForecastSchedule(omAqi, metrics.windSpeed);
 
   return {
     lat,
@@ -134,7 +155,7 @@ export async function fetchLiveConditionsData(lat, lon, openWeatherKey) {
     summary,
     dispersionNote: buildDispersionNote(metrics.temperature, metrics.windSpeed),
     bestWindow,
-    dailyTimeline: buildDailyTimeline(hourlyAqi, bestWindow?.timeRange, metrics.windSpeed),
+    dailyTimeline,
     isLiveData: true,
   };
 }
@@ -146,20 +167,25 @@ const ZONE_OFFSETS = [
   { id: 'zone-south', name: 'South Sector', subtitle: 'South Sector', dLat: -0.045, dLon: -0.015 },
 ];
 
+async function fetchSingleZoneLabel({ offset, lat, lon, geoapifyKey }) {
+  try {
+    const zLat = (lat + offset.dLat).toFixed(5);
+    const zLon = (lon + offset.dLon).toFixed(5);
+    const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${zLat}&lon=${zLon}&apiKey=${geoapifyKey}`;
+    const resp = await fetchWithTimeout(url, {}, 4000);
+    if (!resp.ok) return null;
+    const props = (await resp.json())?.features?.[0]?.properties;
+    if (!props) return null;
+    return firstValid(props.suburb, props.district, props.street, props.city, null);
+  } catch (_err) {
+    return null;
+  }
+}
+
 async function resolveZoneLabels(lat, lon, geoapifyKey) {
   if (!geoapifyKey) return ZONE_OFFSETS.map(() => null);
   return Promise.all(
-    ZONE_OFFSETS.map(async (offset) => {
-      try {
-        const url = `https://api.geoapify.com/v1/geocode/reverse?lat=${(lat + offset.dLat).toFixed(5)}&lon=${(lon + offset.dLon).toFixed(5)}&apiKey=${geoapifyKey}`;
-        const r = await fetchWithTimeout(url, {}, 4000);
-        if (!r.ok) return null;
-        const p = (await r.json())?.features?.[0]?.properties;
-        return firstValid(p?.suburb, p?.district, p?.street, p?.city, null);
-      } catch (_err) {
-        return null;
-      }
-    })
+    ZONE_OFFSETS.map((offset) => fetchSingleZoneLabel({ offset, lat, lon, geoapifyKey }))
   );
 }
 
@@ -184,10 +210,10 @@ function buildZoneRecord({ offset, reading, label, lat, lon }) {
 
 /**
  * Fetches live multi-point neighborhood monitoring zones around given coordinates.
- * @param {number} lat
- * @param {number} lon
- * @param {string} geoapifyKey
- * @returns {Promise<Array<object>>}
+ * @param {number} lat - Center latitude in degrees.
+ * @param {number} lon - Center longitude in degrees.
+ * @param {string} geoapifyKey - Optional Geoapify key for neighborhood reverse-geocode labels.
+ * @returns {Promise<Array<object>>} Four monitoring zone records around the requested location.
  */
 export async function fetchCommunityZonesData(lat, lon, geoapifyKey) {
   const lats = ZONE_OFFSETS.map((o) => (lat + o.dLat).toFixed(4)).join(',');

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getBrowserCoordinates,
   reverseGeocodeCoordinates,
@@ -20,9 +20,27 @@ async function resolveLocationFromCoords(latitude, longitude) {
   return { city, region, latitude, longitude };
 }
 
+function abortControllerRef(abortRef) {
+  if (abortRef.current) {
+    abortRef.current.abort();
+    abortRef.current = null;
+  }
+}
+
 /**
- * Manages debounced geocoding search, cancellation, and GPS location resolution.
- * @param {{ isOpen: boolean, selectLocation: (loc: object) => void, onClose: () => void }} options
+ * Manages debounced geocoding search, cancellation on close/unmount, and GPS location resolution.
+ * @param {{ isOpen: boolean, selectLocation: (loc: object) => void, onClose: () => void }} options - Location search configuration.
+ * @returns {{
+ *   cityQuery: string,
+ *   setCityQuery: import('react').Dispatch<import('react').SetStateAction<string>>,
+ *   cityResults: Array<object>,
+ *   searchingCity: boolean,
+ *   geolocating: boolean,
+ *   searchError: string,
+ *   handleCitySearch: (e?: Event) => Promise<void>,
+ *   handleBrowserLocation: () => Promise<void>,
+ *   handlePickLocation: (loc: object) => void
+ * }} Search state and handlers.
  */
 export function useLocationSearch({ isOpen, selectLocation, onClose }) {
   const [cityQuery, setCityQuery] = useState('');
@@ -30,7 +48,6 @@ export function useLocationSearch({ isOpen, selectLocation, onClose }) {
   const [searchingCity, setSearchingCity] = useState(false);
   const [geolocating, setGeolocating] = useState(false);
   const [searchError, setSearchError] = useState('');
-
   const searchAbortRef = useRef(null);
   const latestSearchIdRef = useRef(0);
 
@@ -38,7 +55,7 @@ export function useLocationSearch({ isOpen, selectLocation, onClose }) {
     const query = rawQuery.trim();
     if (!query) return;
 
-    if (searchAbortRef.current) searchAbortRef.current.abort();
+    abortControllerRef(searchAbortRef);
     const controller = new AbortController();
     searchAbortRef.current = controller;
 
@@ -51,7 +68,9 @@ export function useLocationSearch({ isOpen, selectLocation, onClose }) {
       const results = await searchLocations(query, controller.signal);
       if (searchId !== latestSearchIdRef.current) return;
       setCityResults(results);
-      if (results.length === 0) setSearchError(`No locations found matching "${query}". Please check spelling.`);
+      if (results.length === 0) {
+        setSearchError(`No locations found matching "${query}". Please check spelling.`);
+      }
     } catch (err) {
       if (err.name === 'AbortError' || searchId !== latestSearchIdRef.current) return;
       setSearchError(err.message || 'Unable to find this location. Please try another search.');
@@ -67,18 +86,34 @@ export function useLocationSearch({ isOpen, selectLocation, onClose }) {
     return () => clearTimeout(timer);
   }, [cityQuery, isOpen, runLocationSearch]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!isOpen) {
+      abortControllerRef(searchAbortRef);
+      Promise.resolve().then(() => {
+        if (!cancelled) setSearchingCity(false);
+      });
+    }
+    return () => {
+      cancelled = true;
+      abortControllerRef(searchAbortRef);
+    };
+  }, [isOpen]);
+
   const resetSearchState = useCallback(() => {
+    abortControllerRef(searchAbortRef);
+    setSearchingCity(false);
     onClose();
     setCityResults([]);
     setCityQuery('');
   }, [onClose]);
 
-  const handleCitySearch = async (e) => {
+  const handleCitySearch = useCallback(async (e) => {
     if (e?.preventDefault) e.preventDefault();
     await runLocationSearch(cityQuery);
-  };
+  }, [runLocationSearch, cityQuery]);
 
-  const handleBrowserLocation = async () => {
+  const handleBrowserLocation = useCallback(async () => {
     setGeolocating(true);
     setSearchError('');
     try {
@@ -91,15 +126,18 @@ export function useLocationSearch({ isOpen, selectLocation, onClose }) {
     } finally {
       setGeolocating(false);
     }
-  };
+  }, [selectLocation, resetSearchState]);
 
-  const handlePickLocation = (loc) => {
+  const handlePickLocation = useCallback((loc) => {
     selectLocation(loc);
     resetSearchState();
-  };
+  }, [selectLocation, resetSearchState]);
 
-  return {
-    cityQuery, setCityQuery, cityResults, searchingCity, geolocating, searchError,
-    handleCitySearch, handleBrowserLocation, handlePickLocation,
-  };
+  return useMemo(
+    () => ({
+      cityQuery, setCityQuery, cityResults, searchingCity, geolocating, searchError,
+      handleCitySearch, handleBrowserLocation, handlePickLocation,
+    }),
+    [cityQuery, cityResults, searchingCity, geolocating, searchError, handleCitySearch, handleBrowserLocation, handlePickLocation]
+  );
 }

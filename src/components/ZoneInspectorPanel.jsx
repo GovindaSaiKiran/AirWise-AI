@@ -3,7 +3,8 @@ import { LoadingState } from './StatusState';
 
 /**
  * Accessible side panel showing active monitoring zone metrics and sector selector grid.
- * @param {{ selectedZone: object | null, communityZones: object[], isLoadingZones: boolean, onSelectZone: (id: string) => void }} props
+ * @param {{ selectedZone: object | null, communityZones: object[], isLoadingZones: boolean, onSelectZone: (id: string) => void }} props - Zone inspector props.
+ * @returns {import('react').ReactElement} Zone inspector panel.
  */
 export function ZoneInspectorPanel({
   selectedZone,
@@ -29,14 +30,7 @@ export function ZoneInspectorPanel({
     <div className="zone-inspector-card">
       <div>
         <div className="flex-row-between gap-8">
-          <span
-            className="badge"
-            style={{
-              backgroundColor: zoneMeta.bg,
-              color: zoneMeta.text,
-              border: `1px solid ${zoneMeta.border}`,
-            }}
-          >
+          <span className={`badge badge-aqi-tone aqi-tone-${zoneMeta.tone}`}>
             AQI {selectedZone.aqi} · {selectedZone.status}
           </span>
           <span className="text-muted-sm">Monitoring point</span>
@@ -45,7 +39,7 @@ export function ZoneInspectorPanel({
         <h3 className="card-title-xl mt-10">{selectedZone.name}</h3>
         <p className="text-muted-md">{selectedZone.subtitle}</p>
 
-        <div className="expand-drawer mt-12" style={{ backgroundColor: 'var(--bg-surface)' }}>
+        <div className="expand-drawer expand-drawer-surface mt-12">
           <div>
             <strong>What’s happening:</strong> {selectedZone.dominantFactor}
           </div>
@@ -69,7 +63,7 @@ export function ZoneInspectorPanel({
             >
               <div className="flex-row-between gap-4">
                 <strong className="text-primary-strong">{zone.name}</strong>
-                <span className="legend-dot" style={{ backgroundColor: zMeta.color }} aria-hidden="true" />
+                <span className={`legend-dot legend-dot-aqi aqi-tone-${zMeta.tone}`} aria-hidden="true" />
               </div>
               <div className="text-muted-sm mt-2">
                 AQI {zone.aqi} · {zone.subtitle}

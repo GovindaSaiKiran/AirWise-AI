@@ -1,17 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getConditions } from '../services/airQualityService';
 import { getCommunityZones } from '../services/communityService';
 
 /**
  * Hook managing live air quality, weather, and neighborhood zone telemetry with AbortController cleanup.
- * @param {object} currentLocation
+ * @param {{ city: string, region?: string, latitude: number, longitude: number }} currentLocation - Active location coordinates.
+ * @returns {{
+ *   airQuality: object | null,
+ *   weather: object | null,
+ *   isLoadingConditions: boolean,
+ *   conditionsError: string | null,
+ *   communityZones: Array<object>,
+ *   isLoadingZones: boolean,
+ *   zonesError: string | null,
+ *   refreshConditions: () => Promise<void>
+ * }} Live environmental feed state and refresh action.
  */
 export function useEnvironmentFeed(currentLocation) {
   const [airQuality, setAirQuality] = useState(null);
   const [weather, setWeather] = useState(null);
   const [isLoadingConditions, setIsLoadingConditions] = useState(true);
   const [conditionsError, setConditionsError] = useState(null);
-
   const [communityZones, setCommunityZones] = useState([]);
   const [isLoadingZones, setIsLoadingZones] = useState(false);
   const [zonesError, setZonesError] = useState(null);
@@ -52,24 +61,17 @@ export function useEnvironmentFeed(currentLocation) {
       if (envAbortRef.current) envAbortRef.current.abort();
       const controller = new AbortController();
       envAbortRef.current = controller;
-
       setIsLoadingConditions(true);
       setConditionsError(null);
       setIsLoadingZones(true);
       setZonesError(null);
-
-      await Promise.all([
-        loadConditions(loc, controller.signal),
-        loadZones(loc, controller.signal),
-      ]);
+      await Promise.all([loadConditions(loc, controller.signal), loadZones(loc, controller.signal)]);
     },
     [loadConditions, loadZones]
   );
 
   useEffect(() => {
-    if (currentLocation?.latitude == null || currentLocation?.longitude == null) {
-      return undefined;
-    }
+    if (currentLocation?.latitude == null || currentLocation?.longitude == null) return undefined;
     let cancelled = false;
     Promise.resolve().then(() => {
       if (!cancelled) fetchLiveEnvironment(currentLocation);
@@ -85,14 +87,11 @@ export function useEnvironmentFeed(currentLocation) {
     [fetchLiveEnvironment, currentLocation]
   );
 
-  return {
-    airQuality,
-    weather,
-    isLoadingConditions,
-    conditionsError,
-    communityZones,
-    isLoadingZones,
-    zonesError,
-    refreshConditions,
-  };
+  return useMemo(
+    () => ({
+      airQuality, weather, isLoadingConditions, conditionsError,
+      communityZones, isLoadingZones, zonesError, refreshConditions,
+    }),
+    [airQuality, weather, isLoadingConditions, conditionsError, communityZones, isLoadingZones, zonesError, refreshConditions]
+  );
 }

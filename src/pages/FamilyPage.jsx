@@ -3,6 +3,7 @@ import { Plus, Sparkles, Users } from 'lucide-react';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
 import { FamilyDirectoryCard } from '../components/FamilyDirectoryCard';
 import { FamilyMemberModal } from '../components/FamilyMemberModal';
+import { EmptyStateCard } from '../components/StatusState';
 
 const EMPTY_FORM = {
   id: null,
@@ -14,24 +15,16 @@ const EMPTY_FORM = {
   preferences: '',
 };
 
-function FamilyEmptyState({ onOpenCreate }) {
-  return (
-    <div className="card empty-state-card">
-      <div className="empty-state-icon" aria-hidden="true">
-        <Users size={28} />
-      </div>
-      <div>
-        <h3 className="card-title-xl">Your family directory is empty</h3>
-        <p className="text-secondary-lg mt-4" style={{ maxWidth: 440, lineHeight: 1.45 }}>
-          Add yourself, parents, children, or elderly family members. AirWise evaluates their age, daily travel method, and health preferences to deliver personalized guidance.
-        </p>
-      </div>
-      <button type="button" className="btn btn-primary mt-6" onClick={onOpenCreate}>
-        <Plus size={16} aria-hidden="true" />
-        <span>Add family member</span>
-      </button>
-    </div>
-  );
+function toMemberFormState(member) {
+  return {
+    id: member.id,
+    name: member.name,
+    age: String(member.age),
+    occupation: member.occupation,
+    commute: member.commute,
+    outdoorActivity: member.outdoorActivity,
+    preferences: member.preferences,
+  };
 }
 
 function FamilyPageHeader({ city, aqi, onAddMember }) {
@@ -59,17 +52,12 @@ function FamilyPageHeader({ city, aqi, onAddMember }) {
 
 /**
  * Household Family Profiles page for configuring personalized pollution recommendations.
+ * @returns {import('react').ReactElement} Family directory and CRUD modal view.
  */
 export function FamilyPage() {
   const {
-    currentLocation,
-    familyMembers,
-    saveFamilyMember,
-    removeFamilyMember,
-    airQuality,
-    isGeneratingPlan,
-    planError,
-    refreshAiFamilyPlan,
+    currentLocation, familyMembers, saveFamilyMember, removeFamilyMember,
+    airQuality, isGeneratingPlan, planError, refreshAiFamilyPlan,
   } = useAirWiseStore();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -82,26 +70,18 @@ export function FamilyPage() {
   };
 
   const openEditModal = (member) => {
-    setForm({
-      id: member.id,
-      name: member.name,
-      age: String(member.age),
-      occupation: member.occupation,
-      commute: member.commute,
-      outdoorActivity: member.outdoorActivity,
-      preferences: member.preferences,
-    });
+    setForm(toMemberFormState(member));
     setFormError('');
     setModalOpen(true);
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
       setFormError('Please enter a name for this family member.');
       return;
     }
-    await saveFamilyMember(form);
+    saveFamilyMember(form);
     setModalOpen(false);
   };
 
@@ -124,7 +104,19 @@ export function FamilyPage() {
       )}
 
       {familyMembers.length === 0 ? (
-        <FamilyEmptyState onOpenCreate={openCreateModal} />
+        <EmptyStateCard
+          icon={<Users size={28} />}
+          headingLevel="h2"
+          titleClassName="card-title-xl"
+          title="Your family directory is empty"
+          description="Add yourself, parents, children, or elderly family members. AirWise evaluates their age, daily travel method, and health preferences to deliver personalized guidance."
+          action={
+            <button type="button" className="btn btn-primary mt-6" onClick={openCreateModal}>
+              <Plus size={16} aria-hidden="true" />
+              <span>Add family member</span>
+            </button>
+          }
+        />
       ) : (
         <div className="family-grid">
           {familyMembers.map((member) => (

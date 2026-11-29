@@ -45,34 +45,22 @@ function TimelineSlotRow({ slot, isExpanded, onToggle }) {
   const Chevron = isExpanded ? ChevronUp : ChevronDown;
 
   return (
-    <div className="timeline-item">
+    <div className={`timeline-item timeline-tone-${tone.tone}`}>
       <div className="timeline-time-col">
         <div className="flex-row-center gap-6">
-          <span className="timeline-node-dot" style={{ backgroundColor: tone.dotColor }} aria-hidden="true" />
+          <span className="timeline-node-dot" aria-hidden="true" />
           <Clock size={14} color="var(--text-muted)" aria-hidden="true" />
           <span className="timeline-time">{slot.timeRange}</span>
         </div>
         {slot.aqiEstimate && (
-          <span className="text-muted-xs" style={{ paddingLeft: 16 }}>
-            {slot.aqiEstimate}
-          </span>
+          <span className="text-muted-xs timeline-estimate">{slot.aqiEstimate}</span>
         )}
       </div>
 
-      <article
-        className="card flex-col-stack gap-10"
-        style={{ borderLeft: `4px solid ${tone.dotColor}` }}
-      >
+      <article className="card timeline-card flex-col-stack gap-10">
         <div className="flex-row-between flex-row-wrap gap-10">
-          <span
-            className="badge"
-            style={{
-              backgroundColor: tone.badgeBg,
-              color: tone.badgeText,
-              border: `1px solid ${tone.border}`,
-            }}
-          >
-            <span className="live-dot" style={{ backgroundColor: tone.dotColor }} aria-hidden="true" />
+          <span className="badge timeline-badge">
+            <span className="live-dot" aria-hidden="true" />
             <span>{slot.badgeLabel}</span>
           </span>
           {tags.length > 0 && (

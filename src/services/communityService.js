@@ -1,8 +1,11 @@
 import { requestJson } from './api';
 
 /**
- * Community Zones Service
- * Fetches real monitoring sectors for the active coordinates.
+ * Fetches hyperlocal neighborhood monitoring zones for the specified coordinates.
+ * @param {number} latitude - Geographic latitude.
+ * @param {number} longitude - Geographic longitude.
+ * @param {AbortSignal} [signal] - Optional cancellation signal.
+ * @returns {Promise<Array<object>>} Array of neighborhood monitoring sector objects.
  */
 export async function getCommunityZones(latitude, longitude, signal) {
   if (latitude == null || longitude == null) {

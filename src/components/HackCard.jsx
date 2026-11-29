@@ -36,7 +36,7 @@ export function HackCard({ hack, isApplied, onToggleApplied, showDetailsToggle =
             <HackIcon iconKey={hack.iconKey} size={18} />
           </div>
           <div className="flex-1-min">
-            <div className="flex-row-between gap-8" style={{ alignItems: 'flex-start' }}>
+            <div className="flex-row-between gap-8 items-start">
               <h3 className="hack-title">{hack.title}</h3>
               <span className="badge badge-neutral-sm">{hack.costLabel}</span>
             </div>

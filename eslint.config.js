@@ -52,7 +52,7 @@ export default [
     },
   },
   {
-    files: ['server/**/*.js', 'vite.config.js', 'eslint.config.js', 'api/**/*.js'],
+    files: ['server/**/*.js', 'scripts/**/*.js', 'vite.config.js', 'eslint.config.js', 'api/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       globals: globals.node,
@@ -77,11 +77,19 @@ export default [
         sourceType: 'module',
       },
     },
+    plugins: {
+      'react-hooks': reactHooks,
+    },
     rules: {
-      ...js.configs.recommended.rules,
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^[A-Z_]' }],
-      eqeqeq: ['error', 'always', { null: 'ignore' }],
-      'prefer-const': 'error',
+      ...STRICT_CORE_RULES,
+      ...reactHooks.configs.recommended.rules,
+      'max-lines': 'off',
+      'max-lines-per-function': 'off',
+      'no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', varsIgnorePattern: '^[A-Z_]', caughtErrorsIgnorePattern: '^_' },
+      ],
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
 ];

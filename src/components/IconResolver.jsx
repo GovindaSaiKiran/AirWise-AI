@@ -16,73 +16,66 @@ import {
   Wind,
 } from 'lucide-react';
 
+const CATEGORY_ICONS = {
+  commute: Bike,
+  home: Home,
+  fitness: Activity,
+  senior: User,
+};
+
+const HACK_ICONS = {
+  window: Wind,
+  cooking: Utensils,
+  mop: Sparkles,
+  leaf: Leaf,
+  bed: BedDouble,
+  child: User,
+  shield: ShieldCheck,
+};
+
+const REPORT_TYPE_ICONS = {
+  garbage: Flame,
+  construction: Construction,
+  traffic: Car,
+  smoke: Factory,
+};
+
 /**
- * Renders the icon corresponding to a family member guidance category.
- * @param {{ category: string, size?: number }} props
+ * Renders the decorative icon corresponding to a family member guidance category.
+ * @param {{ category: string, size?: number }} props - Category key and icon size.
+ * @returns {import('react').ReactElement} Decorative icon element.
  */
 export function CategoryIcon({ category, size = 16 }) {
-  switch (category) {
-    case 'commute':
-      return <Bike size={size} />;
-    case 'home':
-      return <Home size={size} />;
-    case 'fitness':
-      return <Activity size={size} />;
-    case 'senior':
-      return <User size={size} />;
-    default:
-      return <Sparkles size={size} />;
-  }
+  const Icon = CATEGORY_ICONS[category] || Sparkles;
+  return <Icon size={size} aria-hidden="true" />;
 }
 
 /**
- * Renders the icon corresponding to an indoor air quality hack key.
- * @param {{ iconKey: string, size?: number }} props
+ * Renders the decorative icon corresponding to an indoor air quality hack key.
+ * @param {{ iconKey: string, size?: number }} props - Hack icon key and size.
+ * @returns {import('react').ReactElement} Decorative icon element.
  */
 export function HackIcon({ iconKey, size = 18 }) {
-  switch (iconKey) {
-    case 'window':
-      return <Wind size={size} />;
-    case 'cooking':
-      return <Utensils size={size} />;
-    case 'mop':
-      return <Sparkles size={size} />;
-    case 'leaf':
-      return <Leaf size={size} />;
-    case 'bed':
-      return <BedDouble size={size} />;
-    case 'child':
-      return <User size={size} />;
-    case 'shield':
-      return <ShieldCheck size={size} />;
-    default:
-      return <Home size={size} />;
-  }
+  const Icon = HACK_ICONS[iconKey] || Home;
+  return <Icon size={size} aria-hidden="true" />;
 }
 
 /**
- * Renders the icon corresponding to a community pollution report category.
- * @param {{ typeId: string, size?: number }} props
+ * Renders the decorative icon corresponding to a community pollution report category.
+ * @param {{ typeId: string, size?: number }} props - Report category ID and size.
+ * @returns {import('react').ReactElement} Decorative icon element.
  */
 export function ReportTypeIcon({ typeId, size = 16 }) {
-  switch (typeId) {
-    case 'garbage':
-      return <Flame size={size} />;
-    case 'construction':
-      return <Construction size={size} />;
-    case 'traffic':
-      return <Car size={size} />;
-    case 'smoke':
-    default:
-      return <Factory size={size} />;
-  }
+  const Icon = REPORT_TYPE_ICONS[typeId] || Factory;
+  return <Icon size={size} aria-hidden="true" />;
 }
 
 /**
- * Renders a transport mode icon (`bus` or fallback `bike`).
- * @param {{ iconKey: string, size?: number }} props
+ * Renders a decorative transport mode icon (`bus` or fallback `bike`).
+ * @param {{ iconKey: string, size?: number }} props - Transport icon key and size.
+ * @returns {import('react').ReactElement} Decorative icon element.
  */
 export function TransportIcon({ iconKey, size = 20 }) {
-  if (iconKey === 'bus') return <Bus size={size} />;
-  return <Bike size={size} />;
+  const Icon = iconKey === 'bus' ? Bus : Bike;
+  return <Icon size={size} aria-hidden="true" />;
 }

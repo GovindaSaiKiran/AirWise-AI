@@ -1,5 +1,21 @@
 /**
- * Declarative daily time-slot guidance templates indexed by exposure tier.
+ * Declarative daily time-slot guidance templates and tier-based slot formatting.
+ * @module server/utils/timelineSlots
+ */
+
+/**
+ * Ordered list of five daily activity windows with tier-specific recommendations and tags.
+ * @type {Array<{
+ *   id: string,
+ *   timeRange: string,
+ *   hours: number[],
+ *   fallbackHeadline: string,
+ *   moderateAction: string,
+ *   elevatedAction: (range: string | null) => string,
+ *   highAction: (range: string | null) => string,
+ *   relevantCategories: string[],
+ *   audienceTags: string[]
+ * }>}
  */
 export const DAILY_TIME_SLOTS = [
   {
@@ -69,3 +85,92 @@ export const DAILY_TIME_SLOTS = [
     audienceTags: ['All household', 'Nighttime air'],
   },
 ];
+
+function formatWindContext(windSpeed) {
+  if (typeof windSpeed !== 'number') return 'Dispersion reflects local forecast mixing.';
+  return windSpeed <= 8
+    ? `Light surface wind (${windSpeed} km/h) slows horizontal dispersion.`
+    : `Steady breeze (${windSpeed} km/h) aids surface air movement.`;
+}
+
+function buildMiddayAction(isMidday) {
+  return isMidday
+    ? 'Great window for outdoor exercise, walking, and opening windows for fresh air.'
+    : 'Proceed with regular outdoor walks, cycling, or airing rooms comfortably.';
+}
+
+function describeModerateSlot(slot, avg, windContext, bestRange) {
+  const isMidday = slot.id === 'slot-midday-window';
+  if (avg <= 100) {
+    return {
+      level: isMidday ? 'better' : 'moderate',
+      badgeLabel: isMidday ? 'Good window' : 'Moderate',
+      headline: isMidday
+        ? 'Favorable daytime window for outdoor plans.'
+        : 'General outdoor plans are okay; sensitive groups should pace exertion.',
+      whatIsHappening: `Particulate levels are moderate (~${avg} US AQI). ${windContext}`,
+      whatToDo: slot.moderateAction,
+      why: 'Moderate pollution primarily affects asthma-prone individuals or prolonged heavy roadside exertion.',
+      impact: 'Balances normal routines with lower roadside dust inhalation.',
+    };
+  }
+  return {
+    level: isMidday ? 'better' : 'moderate',
+    badgeLabel: isMidday ? 'Better window' : 'Sensitive Groups',
+    headline: isMidday
+      ? `Relative daytime dip (~${avg} AQI) — best window for brief errands.`
+      : 'Shorten heavy outdoor exercise and roadside travel.',
+    whatIsHappening: `Elevated fine particulates (~${avg} US AQI) during this period. ${windContext}`,
+    whatToDo: slot.elevatedAction(bestRange),
+    why: 'Seniors, children, and cyclists inhale higher particle loads near congested streets.',
+    impact: 'Reduces peak particulate exposure without halting essential schedules.',
+  };
+}
+
+/**
+ * Resolves exposure tier, badge, and guidance copy for a single daily timeline slot.
+ * @param {object} slot - Slot template entry from `DAILY_TIME_SLOTS`.
+ * @param {number | null} avg - Mean hourly US AQI for the slot, or null if unavailable.
+ * @param {string | null} bestRange - Optimal daytime window range string.
+ * @param {number | null} windSpeed - Surface wind speed in km/h.
+ * @returns {object} Guidance metadata fields for the slot.
+ */
+export function describeSlotGuidance(slot, avg, bestRange, windSpeed) {
+  const windContext = formatWindContext(windSpeed);
+  if (avg === null) {
+    return {
+      level: 'moderate',
+      badgeLabel: 'Forecast monitoring',
+      headline: slot.fallbackHeadline,
+      whatIsHappening: `Hourly forecast readings are temporarily unavailable. ${windContext}`,
+      whatToDo: slot.moderateAction,
+      why: 'Adjust outdoor duration based on visible haze and roadside traffic density.',
+      impact: 'Helps keep household exposure predictable while telemetry updates.',
+    };
+  }
+  if (avg <= 50) {
+    return {
+      level: 'better',
+      badgeLabel: 'Clean air',
+      headline: 'Normal outdoor routines and ventilation are comfortable.',
+      whatIsHappening: `Forecast particulates stay low (~${avg} US AQI). ${windContext}`,
+      whatToDo: buildMiddayAction(slot.id === 'slot-midday-window'),
+      why: 'Low fine-particulate levels minimize respiratory strain even during active breathing.',
+      impact: 'Supports healthy outdoor activity and natural indoor air exchange.',
+    };
+  }
+  if (avg <= 150) return describeModerateSlot(slot, avg, windContext, bestRange);
+
+  const isEveningRise = slot.id === 'slot-evening-rise';
+  return {
+    level: isEveningRise ? 'increasing' : 'high',
+    badgeLabel: isEveningRise ? 'Increasing pollution' : 'High pollution',
+    headline: isEveningRise
+      ? 'Close street-facing windows as evening smog builds.'
+      : 'Keep outdoor exposure low during heavy pollution.',
+    whatIsHappening: `High particulate concentration (~${avg} US AQI) near breathing height. ${windContext}`,
+    whatToDo: slot.highAction(bestRange),
+    why: 'Vigorous breathing outdoors or unsealed windows rapidly elevates indoor and lung PM2.5.',
+    impact: 'Protects vulnerable family members and preserves calmer indoor air.',
+  };
+}

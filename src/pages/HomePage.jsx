@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Plus, RefreshCw, Sparkles, Users } from 'lucide-react';
 import { useAirWiseStore } from '../hooks/useAirWiseStore';
@@ -7,6 +8,7 @@ import { BestWindowCard } from '../components/BestWindowCard';
 import { FamilyPlanCard } from '../components/FamilyPlanCard';
 import { HackCard } from '../components/HackCard';
 import { HomeImpactCard } from '../components/HomeImpactCard';
+import { EmptyStateCard } from '../components/StatusState';
 
 function formatFamilySubtitle(memberCount) {
   if (memberCount === 0) {
@@ -63,22 +65,17 @@ function HomeFamilySection({
       )}
 
       {familyMembers.length === 0 ? (
-        <div className="card empty-state-card">
-          <div className="icon-chip-soft" aria-hidden="true">
-            <Users size={24} />
-          </div>
-          <div>
-            <h3 className="card-title-lg">No family profiles added yet</h3>
-            <p className="text-secondary-lg mt-4" style={{ maxWidth: 440, lineHeight: 1.45 }}>
-              Add your family members with their commute methods and sensitivities. AirWise AI
-              will evaluate current real-time pollution readings to recommend targeted daily habits.
-            </p>
-          </div>
-          <Link to="/family" className="btn btn-primary mt-6">
-            <Plus size={16} aria-hidden="true" />
-            <span>Add your first family member</span>
-          </Link>
-        </div>
+        <EmptyStateCard
+          icon={<Users size={24} />}
+          title="No family profiles added yet"
+          description="Add your family members with their commute methods and sensitivities. AirWise AI will evaluate current real-time pollution readings to recommend targeted daily habits."
+          action={
+            <Link to="/family" className="btn btn-primary mt-6">
+              <Plus size={16} aria-hidden="true" />
+              <span>Add your first family member</span>
+            </Link>
+          }
+        />
       ) : (
         <div className="family-grid">
           {familyMembers.map((member) => (
@@ -111,7 +108,10 @@ export function HomePage() {
     toggleHackApplied,
   } = useAirWiseStore();
 
-  const featuredHacks = indoorHacks.filter((h) => h.featuredOnHome);
+  const featuredHacks = useMemo(
+    () => indoorHacks.filter((h) => h.featuredOnHome),
+    [indoorHacks]
+  );
 
   return (
     <div className="page-enter">
